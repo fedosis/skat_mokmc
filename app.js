@@ -1,6 +1,7 @@
 const app = document.querySelector('#app');
 const answers = Object.create(null);
 let step = 0;
+let history = [];
 let selectedSchemeIndices = null;
 const doses = {
   'Азитромицин':'500 мг каждые 24 ч','Азтреонам':'2 г каждые 8 ч','Ампициллин/сульбактам':'3 г каждые 6 или 8 ч','Амоксициллин/клавуланат':'1,2 г каждые 6 или 8 ч','Амикацин':'5 мг/кг каждые 8 ч или 7,5 мг/кг каждые 12 ч; ТЛМ','Биапенем':'0,6 — единица не указана; режим требует проверки','Ванкомицин':'1 г каждые 12 ч, инфузия 1–2 ч; индивидуализация и ТЛМ','Доксициклин':'100 мг каждые 12 ч; при ВЗОМТ внутрь','Имипенем/циластатин':'Доза/интервал противоречивы в таблице; проверить','Кларитромицин':'500 мг каждые 12 ч','Клиндамицин':'600 мг каждые 6 или 8 ч','Колистиметат натрия':'Путь в данной схеме не определён; таблица приводит системный и ингаляционный режимы, которые не считать эквивалентными. Проверить выбранную форму; системное применение требует оценки функции почек и единиц препарата','Левофлоксацин':'500 мг каждые 12 или 24 ч; в указанных ветвях максимум 500 мг каждые 12 ч','Линезолид':'600 мг каждые 12 ч','Метронидазол':'500 мг каждые 6 или 8 ч','Меропенем':'1 г каждые 8 ч; при сепсисе по ВК: нагрузочная 2 г, затем 2 г в/в каждые 8 ч, инфузия 3 ч','Моксифлоксацин':'400 мг каждые 24 ч','Полимиксин':'Доза не выводится: проверить конкретное МНН и инструкцию','Тигециклин':'Нагрузочная 100 мг, далее 50 мг каждые 12 ч, по ВК','Цефазолин':'2 г каждые 6 или 8 ч','Цефотаксим':'2 г каждые 6 или 8 ч','Цефотаксим/сульбактам':'1,5–3 г каждые 6 или 8 ч','Цефтриаксон':'2 г 1–2 раза/сут; интервал противоречив — проверить','Цефепим':'2 г 2–3 раза/сут; интервал противоречив — проверить','Цефепим/сульбактам':'2–4 г каждые 12 ч или 2 г каждые 8 ч, инфузия 2 ч','Цефоперазон/сульбактам':'4 г каждые 12 ч','Цефтаролин':'0,6 — единица не указана; режим требует проверки','Цефтазидим':'2 г каждые 8 ч','Цефтазидим/авибактам':'2,5 г каждые 8 ч, инфузия 2 ч, по ВК','Фосфомицин':'2–4 г каждые 6–8 ч (системный режим)','Эртапенем':'1 г каждые 24 ч; специальный режим по ВК требует проверки','Флуконазол':'12 мг/кг в 1-й день, затем 6 мг/кг каждые 24 ч в/в или внутрь','Микафунгин':'100 мг в/в каждые 24 ч','Цефтриаксон/сульбактам':'Самостоятельная доза в таблице отсутствует — проверить инструкцию','Цефуроксим':'Доза в таблице отсутствует — проверить инструкцию','Нитрофурантоин':'Доза в таблице отсутствует — проверить инструкцию','Пазуфлоксацин':'Доза в таблице отсутствует — проверить инструкцию'
@@ -119,21 +120,51 @@ function severeLrt(a){const p=a.pneumonia||[];const minor=p.filter(i=>Number(i)>
 function eligibility(s,a){let warns=[];const names=s.map(d=>d.name);const allergies=Array.isArray(a.allergy)?a.allergy.filter(x=>!['__none','__unknown'].includes(x)):[];const allergen=names.find(n=>allergies.includes(n));if(allergen)return {ok:false,why:`исключено: отмечена аллергия на ${allergen}.`};if((a.allergy||[]).includes('__unknown'))warns.push('Аллергологический анамнез неизвестен; проверить до назначения.');if(answers.unknownCriteria) warns.push('Часть критериев тяжести ВП неизвестна; уточните клинические данные.');if(a.pregnancy==='unknown') warns.push('Статус беременности неизвестен — уточнить до назначения.');
  if(a.pregnancy==='yes') for(const d of s){const n=d.name;const life=['Амикацин','Имипенем/циластатин','Моксифлоксацин','Тигециклин','Каспофунгин','Флуконазол'];const benefit=['Азитромицин','Ампициллин/сульбактам','Линезолид','Меропенем','Нитрофурантоин','Полимиксин','Фосфомицин','Цефоперазон/сульбактам','Эртапенем'];const avoid=['Кларитромицин','Цефтаролин'];const noKnownHarm=['Амоксициллин/клавуланат','Клиндамицин','Цефазолин','Цефепим','Цефотаксим','Цефуроксим','Цефтазидим/авибактам'];if(n==='Доксициклин')return {ok:false,why:'исключено по локальной таблице: доксициклин противопоказан при беременности.'};if(a.trimester==='1'&&['Ванкомицин','Метронидазол'].includes(n))return {ok:false,why:'исключено по локальной таблице для I триместра.'};if(n==='Ванкомицин')warns.push(a.trimester==='1'?'Ванкомицин: исключён в I триместре.':'Ванкомицин: только по жизненным показаниям.');else if(n==='Метронидазол'&&a.trimester!=='1')warns.push('Метронидазол: осторожность.');if(life.includes(n))warns.push(`${n}: только по жизненным показаниям согласно локальной таблице.`);else if(benefit.includes(n))warns.push(`${n}: оценить превышение пользы над риском.`);else if(avoid.includes(n))warns.push(`${n}: избегать, кроме превышения пользы над риском.`);else if(n==='Азтреонам')warns.push('Азтреонам: осторожность.');else if(noKnownHarm.includes(n))warns.push(`${n}: в локальной таблице нет сведений о вредном влиянии; это не подтверждает безопасность.`);else if(!['Ванкомицин','Метронидазол'].includes(n))warns.push(`${n}: в локальной таблице нет данных; проверить инструкцию и не считать разрешённым по умолчанию.`);}
  return {ok:true,warns};}
-function render(){const qs=questions();if(!answers.site){step=0;renderQuestion(qs[0],0,1);return;}if(answers.site==='OTHER'){renderOther();return;}if(step>=qs.length){renderResult();return;}if(step<0)step=0;renderQuestion(qs[step],step+1,qs.length);}
-function renderQuestion(item,index,total){if(!item){renderResult();return;}const selected=answers[item.id];const kind=item.kind||'radio';let input='';
- if(kind==='checks'||kind==='multiCriteria'){const vals=selected||[];input=`<div class="choices">${item.opts.map(([v,t])=>`<label class="choice"><input type="checkbox" value="${esc(v)}" ${vals.includes(v)?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div>${kind==='multiCriteria'?`<label class="choice"><input type="checkbox" id="unknownCriteria" ${answers.unknownCriteria?'checked':''}><span>Есть критерии, которые сейчас неизвестны</span></label>`:''}`;}
- else if(kind==='number'){input=`${item.opts?`<div class="choices">${item.opts.map(([v,t])=>`<label class="choice"><input type="radio" name="answer" value="${esc(v)}" ${selected===v?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div>`:''}<div class="field"><label for="numeric">${esc(item.title)}</label><input id="numeric" type="number" min="${item.min??''}" max="${item.max??''}" step="${item.step??1}" placeholder="${esc(item.placeholder||'')}" value="${selected??''}"></div>`;}
- else input=`<div class="choices">${item.opts.map(([v,t])=>`<label class="choice"><input type="radio" name="answer" value="${esc(v)}" ${selected===v?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div>`;
- app.innerHTML=`<div class="panel"><p class="progress">Шаг ${index} из ${total}</p><h2 id="questionTitle">${esc(item.title)}</h2>${item.confirm?'<p class="hint">Отметьте все подходящие пункты. Подтверждение означает, что весь список проверен.</p>':''}<div id="inputArea">${input}</div><p class="validation" id="validation" role="alert"></p><div class="actions"><button class="button button-primary" id="nextBtn">${item.confirm?'Подтвердить и далее':'Далее'}</button>${step>0?'<button class="button button-secondary" id="backBtn">Назад</button>':''}<button class="button button-secondary" id="resetBtn">Сброс</button></div></div>`;
- document.querySelector('#nextBtn').onclick=()=>save(item);document.querySelector('#backBtn')?.addEventListener('click',()=>{step=Math.max(0,step-1);render();});document.querySelector('#resetBtn').onclick=reset;window.scrollTo(0,0);
+function render(){step=history.length;const qs=questions();if(answers.site==='OTHER'){renderOther();return;}if(qs.length===0){renderResult();return;}renderQuestion(qs[0],step+1);}
+function renderQuestion(item,index){
+ if(!item){renderResult();return;}
+ const selected=answers[item.id];const kind=item.kind||'radio';let input='';
+ const buttons=opts=>`<div class="choices">${opts.map(([value,label])=>`<button type="button" class="choice choice-option" data-value="${esc(value)}"><span>${esc(label)}</span></button>`).join('')}</div>`;
+ if(kind==='checks'||kind==='multiCriteria'){
+   const vals=selected||[];
+   input=`<div class="choices">${item.opts.map(([value,label])=>`<label class="choice"><input type="checkbox" value="${esc(value)}" ${vals.includes(value)?'checked':''}><span>${esc(label)}</span></label>`).join('')}</div>${kind==='multiCriteria'?`<label class="choice"><input type="checkbox" id="unknownCriteria" ${answers.unknownCriteria?'checked':''}><span>Есть критерии, которые сейчас неизвестны</span></label>`:''}`;
+ } else if(kind==='number'){
+   input=`${item.opts?buttons(item.opts):''}<div class="field"><label for="numeric">${esc(item.title)}</label><input id="numeric" type="number" min="${item.min??''}" max="${item.max??''}" step="${item.step??1}" inputmode="decimal" placeholder="${esc(item.placeholder||'')}" value="${selected??''}"></div>`;
+ } else input=buttons(item.opts);
+ const requiresContinue=['checks','multiCriteria','number'].includes(kind);
+ app.innerHTML=`<div class="panel"><p class="progress">Шаг ${index}</p><h2 id="questionTitle">${esc(item.title)}</h2>${item.confirm?'<p class="hint">Отметьте все подходящие пункты. Подтверждённый пустой список означает, что все пункты проверены.</p>':''}<div id="inputArea">${input}</div><p class="validation" id="validation" role="alert"></p><div class="actions">${requiresContinue?`<button class="button button-primary" id="continueBtn">${kind==='number'?'Продолжить':'Подтвердить выбор'}</button>`:''}${history.length?'<button class="button button-secondary" id="backBtn">Назад</button>':''}<button class="button button-secondary" id="resetBtn">Сброс</button></div></div>`;
+ document.querySelectorAll('.choice-option').forEach(button=>button.addEventListener('click',()=>selectChoice(item,button.dataset.value)));
+ document.querySelector('#continueBtn')?.addEventListener('click',()=>save(item));
+ document.querySelector('#backBtn')?.addEventListener('click',backOne);
+ document.querySelector('#resetBtn').onclick=reset;
+ window.scrollTo(0,0);
 }
-function save(item){const kind=item.kind||'radio';let value;
- if(kind==='checks'||kind==='multiCriteria'){value=[...document.querySelectorAll('#inputArea input[type=checkbox]:checked')].filter(x=>x.id!=='unknownCriteria').map(x=>x.value);answers[item.id]=value;if(kind==='multiCriteria')answers.unknownCriteria=!!document.querySelector('#unknownCriteria')?.checked;}
- else if(kind==='number'){const radio=document.querySelector('input[name=answer]:checked');const num=document.querySelector('#numeric')?.value;if(radio?.value==='na') value='na';else if(num==='') value=null;else value=Number(num);if(value===null||Number.isNaN(value)||(typeof value==='number'&&(value<item.min||value>item.max||(item.step!=='any'&&!Number.isInteger(value)))))return error('Введите значение в допустимом диапазоне.');answers[item.id]=value;}
- else {value=document.querySelector('input[name=answer]:checked')?.value;if(!value)return error('Выберите один вариант.');answers[item.id]=value;}
- const qs=questions();if(step>=qs.length-1){step=qs.length;}else step++;render();}
+function snapshotAnswers(){return JSON.parse(JSON.stringify(answers));}
+function advanceWith(item,value){history.push(snapshotAnswers());answers[item.id]=value;step=history.length;selectedSchemeIndices=null;render();}
+function selectChoice(item,value){advanceWith(item,value);}
+function save(item){
+ const kind=item.kind||'radio';let value;
+ if(kind==='checks'||kind==='multiCriteria'){
+   value=[...document.querySelectorAll('#inputArea input[type=checkbox]:checked')].filter(x=>x.id!=='unknownCriteria').map(x=>x.value);
+   history.push(snapshotAnswers());answers[item.id]=value;
+   if(kind==='multiCriteria')answers.unknownCriteria=!!document.querySelector('#unknownCriteria')?.checked;
+ } else if(kind==='number'){
+   const num=document.querySelector('#numeric')?.value;
+   if(num==='')return error('Введите значение или выберите «Не рассчитывался».');
+   value=Number(num);
+   if(!Number.isFinite(value)||value<item.min||(item.max!=null&&value>item.max)||(item.step!=='any'&&!Number.isInteger(value)))return error('Введите значение в допустимом диапазоне.');
+   history.push(snapshotAnswers());answers[item.id]=value;
+ } else return;
+ step=history.length;selectedSchemeIndices=null;render();
+}
+function backOne(){
+ if(!history.length)return;
+ const previous=history.pop();
+ for(const key of Object.keys(answers))delete answers[key];
+ Object.assign(answers,previous);step=history.length;selectedSchemeIndices=null;render();
+}
 function error(text){document.querySelector('#validation').textContent=text;}
-function renderOther(){app.innerHTML=`<div class="panel"><h2>В алгоритме нет этой локализации</h2><p class="hint">В предоставленном документе схема для выбранной локализации не предусмотрена.</p><div class="actions"><button class="button button-primary" id="homeOnly">На главную</button><button class="button button-secondary" id="resetBtn">Сброс</button></div></div>`;document.querySelector('#homeOnly').onclick=reset;document.querySelector('#resetBtn').onclick=reset;window.scrollTo(0,0);}
+function renderOther(){app.innerHTML=`<div class="panel"><h2>В алгоритме нет этой локализации</h2><p class="hint">В предоставленном документе схема для выбранной локализации не предусмотрена.</p><div class="actions">${history.length?'<button class="button button-secondary" id="backBtn">Назад</button>':''}<button class="button button-primary" id="homeOnly">На главную</button><button class="button button-secondary" id="resetBtn">Сброс</button></div></div>`;document.querySelector('#backBtn')?.addEventListener('click',backOne);document.querySelector('#homeOnly').onclick=reset;document.querySelector('#resetBtn').onclick=reset;window.scrollTo(0,0);}
 function weightDose(d,kg){if(!kg)return d.dose;const f=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n);if(d.name==='Амикацин')return `5 мг/кг каждые 8 ч (${f(5*kg)} мг) или 7,5 мг/кг каждые 12 ч (${f(7.5*kg)} мг); вариант 15–20 мг/кг каждые 24 ч по ВК (${f(15*kg)}–${f(20*kg)} мг); ТЛМ.`;if(d.name==='Флуконазол')return `12 мг/кг в 1-й день (${f(12*kg)} мг), затем 6 мг/кг каждые 24 ч (${f(6*kg)} мг), в/в или внутрь.`;return d.dose;}
 function unresolvedBranch(a){
  if(a.site==='SEP'&&a.group==='II'&&(a.shock==='unknown'||a.shock==='no'&&a.urosepsis==='unknown'))return true;
@@ -168,7 +199,7 @@ function renderResult(){
  if(selectedSchemeIndices===null){
    app.innerHTML=`<div class="panel"><p class="progress">Результат · выбор схемы</p><h2>Выберите одну или несколько схем</h2><p class="hint">${esc(labels[answers.site])} · группа ${esc(answers.group||'')}. Комбинации с «+» выбираются целиком.</p>${warnings.map(w=>`<div class="alert">${esc(w)}</div>`).join('')}${risk?'<div class="alert">Отмечены критерии риска инвазивного кандидоза. Это не подтверждает диагноз и не является безусловным показанием к антимикотику; требуется клиническая оценка.</div>':''}${incomplete?'<div class="alert alert-danger">Недостаточно данных для ветви тяжести ВП — схемы пока не показаны.</div>':''}${accepted.length?`<div class="choices">${accepted.map(({s,i})=>`<label class="choice scheme-choice"><input class="scheme-check" type="checkbox" value="${i}"><span><b>Вариант ${i+1}${schemeLineTag(answers)?' · '+schemeLineTag(answers):''}</b><small>${s.map(d=>esc(d.name)).join(' + ')}</small></span></label>`).join('')}</div>`:'<p class="empty">Нет допустимых схем по отмеченным ограничениям. Нужна индивидуальная клиническая оценка.</p>'}${rejected.map(x=>`<div class="alert alert-danger">Вариант ${x.i+1}: ${esc(x.check.why)}</div>`).join('')}<p class="validation" id="selectionError" role="alert"></p><div class="actions"><button class="button button-primary" id="showSelected" ${accepted.length?'':'disabled'}>Показать дозы выбранных схем</button><button class="button button-secondary" id="homeOnly">На главную</button><button class="button button-secondary" id="resetBtn">Сброс</button>${step>0?'<button class="button button-secondary" id="backBtn">Назад к вопросам</button>':''}</div></div>`;
    document.querySelector('#showSelected').onclick=()=>{const chosen=[...document.querySelectorAll('.scheme-check:checked')].map(x=>Number(x.value));if(!chosen.length){document.querySelector('#selectionError').textContent='Выберите минимум одну схему.';return;}selectedSchemeIndices=chosen;const needWeight=chosen.some(i=>eligible.find(x=>x.i===i)?.s.some(d=>/мг\/кг/.test(d.dose)))||(antifungalName==='Флуконазол'&&!antifungalAllergy);if(needWeight){renderWeightStep();return;}renderResult();};
-   document.querySelector('#homeOnly').onclick=reset;document.querySelector('#resetBtn').onclick=reset;document.querySelector('#backBtn')?.addEventListener('click',()=>{selectedSchemeIndices=null;step=Math.max(0,questions().length-1);render();});window.scrollTo(0,0);
+   document.querySelector('#homeOnly').onclick=reset;document.querySelector('#resetBtn').onclick=reset;document.querySelector('#backBtn')?.addEventListener('click',backOne);window.scrollTo(0,0);
    return;
  }
  const selected=accepted.filter(x=>selectedSchemeIndices.includes(x.i));
@@ -185,6 +216,6 @@ function renderWeightStep(){
  document.querySelector('#weightContinue').onclick=()=>{const v=Number(document.querySelector('#weightInput').value);if(!Number.isFinite(v)||v<1||v>300){document.querySelector('#weightError').textContent='Введите массу от 1 до 300 кг.';return;}answers.weight=v;renderResult();};
  document.querySelector('#weightBack').onclick=()=>renderResult();document.querySelector('#weightHome').onclick=reset;document.querySelector('#weightReset').onclick=reset;window.scrollTo(0,0);
 }
-function reset(){for(const k of Object.keys(answers))delete answers[k];selectedSchemeIndices=null;step=0;render();window.scrollTo(0,0);}
+function reset(){for(const k of Object.keys(answers))delete answers[k];history=[];selectedSchemeIndices=null;step=0;render();window.scrollTo(0,0);}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 document.querySelector('#homeBtn').addEventListener('click',reset);render();
