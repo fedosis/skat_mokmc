@@ -6,21 +6,27 @@ const assert = require('node:assert/strict');
 
 const appNode = { innerHTML: '', onclick: null, addEventListener() {}, textContent: '', value: '' };
 const nodes = new Map();
-const context = { chosen: [], document: null, window: { scrollTo() {} }, console, Intl };
+const context = { chosen: [], checked: [], choiceButtons: [], document: null, window: { scrollTo() {} }, console, Intl };
+function makeNode(value='') { return { value, dataset: { value }, innerHTML: '', onclick: null, textContent: '', listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; } }; }
 context.document = {
   querySelector(selector) {
     if (selector === '#app') return appNode;
-    if (!nodes.has(selector)) nodes.set(selector, { innerHTML: '', onclick: null, addEventListener() {}, textContent: '', value: '' });
+    if (!nodes.has(selector)) nodes.set(selector, makeNode());
     return nodes.get(selector);
   },
   querySelectorAll(selector) {
+    if (selector === '.choice-option') {
+      context.choiceButtons = [...appNode.innerHTML.matchAll(/class="choice choice-option" data-value="([^"]*)"/g)].map(m => makeNode(m[1]));
+      return context.choiceButtons;
+    }
     if (selector === '.scheme-check:checked') return context.chosen.map(value => ({ value: String(value) }));
+    if (selector === '#inputArea input[type=checkbox]:checked') return context.checked.map(value => ({ value: String(value), id: '' }));
     return [];
   }
 };
 vm.createContext(context);
 const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-vm.runInContext(source + `\nglobalThis.testAPI = { answers, questions, combos, eligibility, unresolvedBranch, renderResult, setChosen(value) { selectedSchemeIndices = value; } };`, context);
+vm.runInContext(source + `\nglobalThis.testAPI = { answers, questions, combos, eligibility, unresolvedBranch, renderResult, reset, setChosen(value) { selectedSchemeIndices = value; } };`, context);
 const api = context.testAPI;
 
 const branchCases = [
@@ -34,14 +40,42 @@ const branchCases = [
 
 function clearAnswers() { for (const key of Object.keys(api.answers)) delete api.answers[key]; }
 function setCase(site, group, extra = {}) {
+  api.reset();
   clearAnswers();
   Object.assign(api.answers, { site, group, type: ['I','II'].includes(group) ? 'community' : 'hospital', risk: group === 'I' ? [] : ['risk'], pregnancy: 'no', allergy: [], ...extra });
 }
+function clickChoice(value) {
+  const button = context.choiceButtons.find(item => item.dataset.value === value);
+  assert.ok(button, `choice button ${value} not found`);
+  button.listeners.click();
+}
+function continueChecks(values=[]) {
+  context.checked = values;
+  const button = nodes.get('#continueBtn');
+  assert.ok(button?.listeners.click, 'checklist confirmation button not found');
+  button.listeners.click();
+}
 
-test('first screen starts with infection localization', () => {
-  clearAnswers();
+test('single-choice buttons advance immediately; no Next button', () => {
+  api.reset();
   assert.equal(api.questions()[0].id, 'site');
   assert.match(appNode.innerHTML, /Выберите локализацию/);
+  assert.doesNotMatch(appNode.innerHTML, />Далее</);
+  clickChoice('UTI');
+  assert.match(appNode.innerHTML, /Тип инфекции/);
+  assert.doesNotMatch(appNode.innerHTML, />Далее</);
+  nodes.get('#backBtn').listeners.click();
+  assert.match(appNode.innerHTML, /Выберите локализацию/);
+});
+
+test('checklists retain an explicit confirmation step', () => {
+  api.reset();
+  clickChoice('UTI');
+  clickChoice('community');
+  assert.match(appNode.innerHTML, /Отметьте факторы риска/);
+  assert.match(appNode.innerHTML, /Подтвердить выбор/);
+  continueChecks([]);
+  assert.match(appNode.innerHTML, /Цистит\/уретрит/);
 });
 
 test('all 20 location/risk terminal branches produce flat schemes with doses', () => {
