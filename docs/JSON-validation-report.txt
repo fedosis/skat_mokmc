@@ -1,0 +1,17 @@
+ABX Navigator — структурная проверка JSON
+
+{
+  "json_parse": "PASS",
+  "five_localizations": "PASS",
+  "20_localization_group_paths": "PASS",
+  "recommendation_sets": 42,
+  "missing_static_recommendation_ids": [],
+  "missing_dynamic_recommendation_ids": [],
+  "LRT_ATO_AOIB_fields_in_both_groups": "PASS",
+  "clinical_validation": "NOT_PERFORMED",
+  "dose_validation": "NOT_PERFORMED",
+  "public_release_permission": "CONFIRMED_BY_USER",
+  "result": "PASS_STRUCTURAL_ONLY"
+}
+
+Проверка подтверждает синтаксис JSON и структуру маршрутов/ссылок. Клиническая корректность схем и доз не проверялась.
