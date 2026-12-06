@@ -11,9 +11,10 @@ ABX Navigator — автоматическая проверка маршруто
   "SKAT_routes_and_MOKMC_filter_policy": "PASS",
   "SEP_IIIa_cefoperazone_sulbactam": "RETAINED — present in SKAT and local SEP-IIIa category",
   "LRT_IIIa_cefotaxime_sulbactam": "EXCLUDED — present in SKAT but absent from local LRT-IIIa category",
-  "SSTI_IIIa_vancomycin": "EXCLUDED — present in local SSTI-IIIa category but absent from SKAT SSTI-IIIa branch",
+  "SSTI_IIIa_vancomycin": "RETAINED as optional ± component — present in both SKAT and local category",
   "SSTI_IIIa_linezolid": "RETAINED as optional ± component",
-  "SSTI_IIIa_tigecycline": "RETAINED as a separate SKAT option",
+  "SSTI_IIIa_tigecycline": "RETAINED as optional ± component in the filtered local branch",
+  "LRT_II_ceftriaxone_operator": "4 g/day without ± sulbactam, preserving SKAT operator",
   "SEP_I_metronidazole_scope": "PASS — optional ± only with cephalosporin regimens",
   "nosocomial_CarbR_MRSA_Pseudomonas_to_IIIb": "PASS",
   "MRSA_risk_reused_for_LRT_addon": "PASS — no duplicate question",
@@ -44,7 +45,7 @@ ABX Navigator — автоматическая проверка маршруто
 
 1. SEP IIIa: cefoperazone/sulbactam is present in both SKAT and the local SEP-IIIa category; retain.
 2. LRT IIIa: cefotaxime/sulbactam is in SKAT but absent from local LRT-IIIa category; exclude. First line retains cefepime/sulbactam and ertapenem; second line retains carbapenems group 2.
-3. SSTI IIIa: vancomycin is in the local category but absent from the SKAT IIIa branch; exclude. Cefoperazone/sulbactam is also local-only and excluded. Retain linezolid as optional ± component and tigecycline as a separate SKAT option.
+3. SSTI IIIa: vancomycin is present in both the SKAT IIIa branch and local category; retain as optional ± component. Retain linezolid and tigecycline as optional ± components; exclude cefoperazone/sulbactam as local-only.
 4. SEP I: metronidazole is an optional ± component only for cephalosporin regimens when anaerobic coverage is needed.
 5. SEP IIIa conditional fosfomycin and tigecycline, UTI II fosfomycin, IAI IIIb linezolid, and LRT IIIb linezolid are rendered as separate conditional add-ons, not flattened into base alternatives.
 6. Nosocomial classification: risk factors for Carb-R, MRSA and Pseudomonas are assessed; a confirmed factor assigns IIIb according to SKAT section 8. MRSA risk selected during stratification is reused for the LRT add-on; it is not asked twice.
