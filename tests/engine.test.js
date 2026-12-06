@@ -112,7 +112,7 @@ test('SSTI-II necrotizing infection returns combinations, not a flat list', () =
 test('SSTI-IIIa separates base drugs from optional add-ons', () => {
   const result=Engine.getRecommendations(model,'SSTI','IIIa',{});
   assert.deepEqual(card(result,'Основные варианты').items,['Цефепим/сульбактам','Имипенем','Меропенем']);
-  assert.ok(card(result,'Возможные дополнения (±)').items.includes('Ванкомицин'));
+  assert.ok(card(result,'Возможные дополнения (± к базовой схеме)').items.includes('Ванкомицин'));
 });
 
 test('LRT-I and II select severity branches; septic shock is conditional', () => {
