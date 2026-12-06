@@ -1,7 +1,7 @@
-ABX Navigator — автоматическая проверка маршрутов, модели и UI
+ABX Navigator — автоматическая проверка маршрутов, модели, дозировок и UI
 
-Последняя проверенная ревизия: 50c4249e12d2560b051a390e07c73c087e855891
-Дата: 2026-12-06
+Последняя проверенная ревизия кода: a159234bbb29cd4efafe4222956fa8fd6da4d33c
+Дата: 2026-12-07
 
 {
   "json_parse": "PASS",
@@ -24,45 +24,57 @@ ABX Navigator — автоматическая проверка маршруто
   "conditional_components_rendered_separately": "PASS",
   "single_choice_auto_advance": "PASS",
   "all_20_localization_type_combinations_callable": "PASS",
-  "Candida_type_IV_local_filter": ["fluconazole", "micafungin"],
+  "standard_dose_unit_default": "PASS — numeric dose without a printed unit is interpreted as grams; biapenem and ceftaroline 0.6 are displayed as 0.6 g",
+  "beta_lactamase_inhibitor_combinations": "PASS — fixed sulbactam/clavulanate combinations are single drug entries; inhibitors are not standalone antibiotics; ± selects base drug or fixed combination",
+  "non_fixed_sulbactam_pair": "PASS — ceftriaxone plus sulbactam is represented as one combined regimen with component doses, not two independent drug choices",
   "app_js_syntax": "PASS",
   "engine_loaded_before_app": "PASS",
   "DOM_harness_UI_integration": "PASS",
   "automated_tests": {
     "runner": "node --test tests/*.test.js",
     "node": "22",
-    "passed": 67,
+    "passed": 72,
     "failed": 0,
-    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47715150051"
+    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47718348626"
   },
-  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47715148808",
+  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47718348223",
   "clinical_validation": "NOT_PERFORMED",
-  "dose_validation": "NOT_PERFORMED",
+  "dose_validation": "SOURCE_TRANSCRIPTION_AND_MAPPING_CHECKED; CLINICAL_VALIDATION_NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
-  "result": "67_AUTOMATED_TESTS_PASS — LOCAL_STANDARD_DOSES_INTEGRATED — GITHUB_PAGES_DEPLOYED — CLINICAL_VALIDATION_PENDING"
+  "result": "72_AUTOMATED_TESTS_PASS — GRAM_DEFAULT_AND_INHIBITOR_COMBINATION_RULES_INTEGRATED — GITHUB_PAGES_DEPLOYED — CLINICAL_VALIDATION_PENDING"
 }
 
 ## Corrections confirmed by direct comparison with source pages
 
-1. SEP IIIa: cefoperazone/sulbactam is present in both SKAT and the local SEP-IIIa category; retain.
-2. LRT IIIa: cefotaxime/sulbactam is in SKAT but absent from local LRT-IIIa category; exclude. First line retains cefepime/sulbactam and ertapenem; second line retains carbapenems group 2.
-3. SSTI IIIa: vancomycin is present in both the SKAT IIIa branch and local category; retain as optional ± component. Retain linezolid and tigecycline as optional ± components; exclude cefoperazone/sulbactam as local-only.
-4. SEP I: metronidazole is an optional ± component only for cephalosporin regimens when anaerobic coverage is needed.
-5. SEP IIIa conditional fosfomycin and tigecycline, UTI II fosfomycin, IAI IIIb linezolid, and LRT IIIb linezolid are rendered as separate conditional add-ons, not flattened into base alternatives.
-6. Nosocomial classification: risk factors for Carb-R, MRSA and Pseudomonas are assessed; a confirmed factor assigns IIIb according to SKAT section 8. MRSA risk selected during stratification is reused for the LRT add-on; it is not asked twice.
-7. Exactly 24 hours of prior ABT does not exceed the >24-hour threshold; it is treated as <=24 hours. Exactly 5 ICU days or 10 non-ICU days still require manual classification unless another definite IIIb criterion exists.
-8. Single-choice branches with one independent question automatically advance; multi-question and checkbox branches retain an explicit continue action.
+1. Appendix 4 pages 20–21 contain 36 adult standard-dose rows.
+2. Biapenem and ceftaroline are printed as "0,6" without a unit. The agreed calculator rule interprets these values as 0.6 g; the source itself is not altered.
+3. Fixed combinations listed in the appendix (ampicillin/sulbactam, amoxicillin/clavulanate, cefotaxime/sulbactam, cefepime/sulbactam and cefoperazone/sulbactam) are represented as one drug with the dose of the combination. A separate sulbactam dose is not added to these fixed-combination doses.
+4. SKAT variants "cefotaxime ± sulbactam" and "cefepime ± sulbactam" use one selector between the base antibiotic and the corresponding fixed combination. The base antibiotic is selected by default; the inhibitor is not automatically added.
+5. Sulbactam is an inhibitor component, not a standalone antibiotic. Its source dose of 1–4 g/day is used only as a component when no separate fixed-combination row exists. Clavulanic acid is only represented through amoxicillin/clavulanate.
+6. A non-fixed pair such as ceftriaxone plus sulbactam is displayed as one combined regimen with the standard doses of both components inside that regimen. The ceftriaxone source entry retains its warning about ambiguous frequency/interval.
+7. In the local table, "Полимиксин" is not silently equated with polymyxin B for automatic dose correction.
+8. "Цефтозолан/авибактам" is not silently renamed to ceftolozane/tazobactam.
+9. SEP I: metronidazole is an optional ± component only for cephalosporin regimens when anaerobic coverage is needed.
+10. Conditional add-ons remain attached to selected base regimens and are not flattened into standalone alternatives.
+11. Nosocomial classification and reuse of MRSA risk selected during stratification are covered by automated tests.
+12. Exactly 24 hours of prior ABT does not exceed the >24-hour threshold; exactly 5 ICU days or 10 non-ICU days still require manual classification unless another definite IIIb criterion exists.
 
 ## Limitations
 
-Automated tests verify implemented branching and the model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Standard dose database: 36 rows transcribed from local order 575, Appendix 4, pages 20–21. The result screen opens a selected-regimen dose screen; conditional SKAT add-ons are attached to the selected base regimen. Cockcroft–Gault recalculation returns to the same regimen and adjusts only exact supported base regimens. Clinical validation of all route and dose rules remains outstanding. Supporting calculators (sepsis/shock criteria, pneumonia severity scales) and pregnancy/allergy screening remain pending. A manual test of the final selected-regimen workflow on a physical phone has not yet been completed. The site has been built and deployed by GitHub Pages.
+Automated tests verify implemented branching, data mapping and UI behavior; they do not prove clinical correctness. Clinical validation of all routes and dose rules remains outstanding. The gram-default rule is a user-approved interpretation of two source entries, not a unit printed in the order. The component-wise ceftriaxone/sulbactam representation is not a confirmation of a particular commercial fixed formulation or mixing compatibility. Cockcroft–Gault automatic adjustment remains restricted to exact supported base regimens. A manual test of the final workflow on a physical phone has not yet been completed. The current version has been built and deployed by GitHub Pages.
 
+## Local standard doses and selected-regimen workflow
 
-## Local standard doses and selected-regimen workflow\n\n- `data/local-standard-doses-v1.json`: 36 dose rows from Appendix 4 of local order 575 (pages 20–21).\n- `local-dose-engine.js`: resolves SKAT regimen components, fixed combinations, generic class choices and conditional add-ons.\n- `docs/local-dose-integration-v1.md`: full table, source transcription caveats and UI behavior.\n- Manual/unsupported source entries are not assigned an inferred dose.\n- After Cockcroft–Gault, the UI returns to the same selected regimen and displays component-level correction results.\n\n## Renal dosing module
+- `data/local-standard-doses-v1.json`: 36 dose rows from Appendix 4 of local order 575 (pages 20–21).
+- `local-dose-engine.js`: resolves SKAT regimen components, fixed inhibitor combinations, generic class choices and ± variants.
+- `docs/local-dose-integration-v1.md`: full dose table, gram-default rule, combination behavior and source caveats.
+- `app.js`: selected-regimen screen, conditional add-ons, CrCl calculation and return to the same regimen.
+
+## Renal dosing module
 
 - `data/renal-dosing-v1.json`: 36 source-derived medication entries and status classes.
 - `renal-engine.js`: Cockcroft–Gault, dose rules, regimen confirmation and safety guards.
-- `docs/renal-dose-logic-v1.md`: human-readable summary of supported dose tables, manual branches and unresolved conflicts.
+- `docs/renal-dose-logic-v1.md`: supported dose tables, manual branches and unresolved conflicts.
 - Global guards: stable creatinine required; OPP/unstable creatinine and dialysis/ZPT block automatic calculation; clinician selects the mass used for Cockcroft–Gault.
-- Test suite: 67 passed, 0 failed (Node.js 22).
+- Test suite: 72 passed, 0 failed (Node.js 22).
 - Clinical validation of dose rules: NOT PERFORMED.
