@@ -1,25 +1,50 @@
-ABX Navigator — структурная проверка JSON и UI
+ABX Navigator — автоматическая проверка маршрутов, модели и UI
+
+Последняя проверенная ревизия: 5b10b76953c551f7037ea9e1a18eb1727a2b3a1d
+Дата: 2026-12-06
 
 {
   "json_parse": "PASS",
   "five_localizations": "PASS",
-  "groups_I_II_IIIa_IIIb_present_for_each": "PASS",
+  "four_patient_types_per_localization": "PASS",
   "source_mapping": "PASS",
-  "component_intersection_policy_present": "PASS",
-  "type_IV_retained_agents": ["fluconazole", "micafungin"],
-  "polymyxin_normalized_to_B": "PASS",
-  "type_II_UTI_excludes_local_only_ceftriaxone_sulbactam": "PASS",
-  "type_IIIa_SEP_excludes_local_only_cefoperazone_sulbactam": "PASS",
-  "type_IIIb_LRT_retains_linezolid_only_for_MRSA_addon": "PASS",
+  "SKAT_routes_and_MOKMC_filter_policy": "PASS",
+  "corrected_SEP_IIIa_cefoperazone_sulbactam": "PASS",
+  "corrected_LRT_IIIa_cefotaxime_sulbactam": "PASS",
+  "corrected_SSTI_IIIa_vancomycin_optional_addon": "PASS",
+  "SEP_I_anaerobic_metronidazole_is_rendered": "PASS",
+  "nosocomial_CarbR_MRSA_Pseudomonas_to_IIIb": "PASS",
+  "exact_24h_ABT_boundary": "PASS — treated as <=24h, not >24h",
+  "exact_5d_ICU_and_10d_ward_boundaries": "MANUAL_REVIEW",
+  "unknown_data_not_negative": "PASS",
+  "Candida_type_IV_local_filter": ["fluconazole", "micafungin"],
   "app_js_syntax": "PASS",
-  "app_js_loads_decision_tree_json": "PASS",
-  "index_metadata": "UPDATED",
+  "engine_loaded_before_app": "PASS",
+  "DOM_harness_UI_integration": "PASS",
+  "automated_tests": {
+    "runner": "node --test tests/*.test.js",
+    "node": "22",
+    "passed": 32,
+    "failed": 0
+  },
+  "GitHub_Actions_test_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47643562912",
+  "GitHub_Pages_build_and_deploy": "SUCCESS",
+  "GitHub_Pages_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47643562366",
   "clinical_validation": "NOT_PERFORMED",
   "dose_validation": "NOT_PERFORMED",
-  "boundary_cases": "MANUAL_REVIEW_REQUIRED",
-  "browser_end_to_end": "NOT_PERFORMED",
-  "public_release_permission": "CONFIRMED_BY_USER",
-  "result": "PASS_STRUCTURAL_ONLY"
+  "real_device_browser_test": "NOT_PERFORMED",
+  "result": "PASS_AUTOMATED_TESTS_ONLY — NOT CLINICALLY VALIDATED"
 }
 
-Проверка подтверждает синтаксис JSON, наличие пяти локализаций и четырёх типов пациента, а также синтаксис JS. Браузерный end-to-end тест, клиническая проверка схем и доз не выполнены.
+## Corrections found during direct source comparison
+
+1. SEP IIIa: cefoperazone/sulbactam is present in both SKAT and the local category; restored.
+2. LRT IIIa: cefotaxime/sulbactam is present in both SKAT and the local category; restored.
+3. SSTI IIIa: vancomycin is a permitted optional ± component in both sources; restored as an add-on, not as a base regimen.
+4. SEP I: selecting anaerobic coverage now adds metronidazole to the displayed result, rather than only showing a note.
+5. Nosocomial classification: risk factors for Carb-R, MRSA and Pseudomonas are assessed; a confirmed factor assigns IIIb according to SKAT section 8. MRSA risk selected during stratification is reused for the LRT add-on; it is not asked twice.
+6. Exactly 24 hours of prior ABT does not exceed the >24-hour threshold; it is treated as <=24 hours. Exactly 5 ICU days or 10 non-ICU days still require manual classification unless another definite IIIb criterion exists.
+
+## Limitations
+
+Automated tests verify the implemented branching and model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Doses are intentionally hidden. The site has been built and deployed by GitHub Pages; a manual test on a physical phone has not yet been completed.
