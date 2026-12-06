@@ -1,221 +1,614 @@
-const app = document.querySelector('#app');
-const answers = Object.create(null);
-let step = 0;
-let history = [];
-let selectedSchemeIndices = null;
-const doses = {
-  'Азитромицин':'500 мг каждые 24 ч','Азтреонам':'2 г каждые 8 ч','Ампициллин/сульбактам':'3 г каждые 6 или 8 ч','Амоксициллин/клавуланат':'1,2 г каждые 6 или 8 ч','Амикацин':'5 мг/кг каждые 8 ч или 7,5 мг/кг каждые 12 ч; ТЛМ','Биапенем':'0,6 — единица не указана; режим требует проверки','Ванкомицин':'1 г каждые 12 ч, инфузия 1–2 ч; индивидуализация и ТЛМ','Доксициклин':'100 мг каждые 12 ч; при ВЗОМТ внутрь','Имипенем/циластатин':'Доза/интервал противоречивы в таблице; проверить','Кларитромицин':'500 мг каждые 12 ч','Клиндамицин':'600 мг каждые 6 или 8 ч','Колистиметат натрия':'Путь в данной схеме не определён; таблица приводит системный и ингаляционный режимы, которые не считать эквивалентными. Проверить выбранную форму; системное применение требует оценки функции почек и единиц препарата','Левофлоксацин':'500 мг каждые 12 или 24 ч; в указанных ветвях максимум 500 мг каждые 12 ч','Линезолид':'600 мг каждые 12 ч','Метронидазол':'500 мг каждые 6 или 8 ч','Меропенем':'1 г каждые 8 ч; при сепсисе по ВК: нагрузочная 2 г, затем 2 г в/в каждые 8 ч, инфузия 3 ч','Моксифлоксацин':'400 мг каждые 24 ч','Полимиксин':'Доза не выводится: проверить конкретное МНН и инструкцию','Тигециклин':'Нагрузочная 100 мг, далее 50 мг каждые 12 ч, по ВК','Цефазолин':'2 г каждые 6 или 8 ч','Цефотаксим':'2 г каждые 6 или 8 ч','Цефотаксим/сульбактам':'1,5–3 г каждые 6 или 8 ч','Цефтриаксон':'2 г 1–2 раза/сут; интервал противоречив — проверить','Цефепим':'2 г 2–3 раза/сут; интервал противоречив — проверить','Цефепим/сульбактам':'2–4 г каждые 12 ч или 2 г каждые 8 ч, инфузия 2 ч','Цефоперазон/сульбактам':'4 г каждые 12 ч','Цефтаролин':'0,6 — единица не указана; режим требует проверки','Цефтазидим':'2 г каждые 8 ч','Цефтазидим/авибактам':'2,5 г каждые 8 ч, инфузия 2 ч, по ВК','Фосфомицин':'2–4 г каждые 6–8 ч (системный режим)','Эртапенем':'1 г каждые 24 ч; специальный режим по ВК требует проверки','Флуконазол':'12 мг/кг в 1-й день, затем 6 мг/кг каждые 24 ч в/в или внутрь','Микафунгин':'100 мг в/в каждые 24 ч','Цефтриаксон/сульбактам':'Самостоятельная доза в таблице отсутствует — проверить инструкцию','Цефуроксим':'Доза в таблице отсутствует — проверить инструкцию','Нитрофурантоин':'Доза в таблице отсутствует — проверить инструкцию','Пазуфлоксацин':'Доза в таблице отсутствует — проверить инструкцию'
-};
-const labels={SEP:'Сепсис, первичный очаг не установлен',IAI:'Интраабдоминальная инфекция',UTI:'Урологическая инфекция',SSTI:'Инфекция кожи и мягких тканей',LRT:'Инфекция нижних дыхательных путей'};
-const riskOptions={community:['Антибиотики за последние 3 месяца','Госпитализация более 2 суток за последние 3 месяца','Лечение в дневном стационаре поликлиники за последние 3 месяца','Проживание в учреждении долговременного ухода','Программный диализ','В семье есть дети, посещающие дошкольные учреждения'],hospital:['Пребывание в стационаре ≥10 суток вне ОРИТ','Пребывание в ОРИТ ≥5 суток','Предшествующая АБТ в текущую госпитализацию','Предшествующая терапия карбапенемами','Высокий уровень Carb-R грамотрицательной флоры в отделении','≥2 госпитализаций за предыдущие 12 месяцев','Колонизация кишечника карбапенемазопродуцирующими грамотрицательными бактериями']};
-const mrsaOptions=['Высокий уровень MRSA в отделении','Назальная колонизация MRSA','Ранее перенесённая MRSA-инфекция','Частые госпитализации','Внутривенное употребление наркотиков','Хронические инфекции кожи/мягких тканей/костей','Длительное стояние внутрисосудистого катетера','Выделен MRSA'];
-const q=(id,title,opts,extra={})=>({id,title,opts,...extra});
-function questions(){
- const a=answers, out=[];
- if(!a.site) return [q('site','Выберите локализацию предполагаемой инфекции',[['SEP',labels.SEP],['IAI',labels.IAI],['UTI',labels.UTI],['SSTI',labels.SSTI],['LRT',labels.LRT],['OTHER','Другая локализация']])];
- if(a.site==='OTHER') return [];
- if(!a.type) return [q('type','Тип инфекции',[['community','Внебольничная — возникла до госпитализации или не позднее 48 ч после поступления'],['hospital','Нозокомиальная — возникла более чем через 48 ч после поступления']])];
- if(!a.risk) return [q('risk','Отметьте факторы риска, затем подтвердите список',riskOptions[a.type].map((x,i)=>[String(i),x]),{kind:'checks',confirm:true})];
- const group=a.type==='community'?(a.risk.length?'II':'I'):(a.risk.length?'IIIb':'IIIa'); a.group=group;
- const add=(...items)=>out.push(...items.filter(Boolean));
- if(a.site==='SEP'&&group==='I') add(!a.focus&&q('focus','Предполагаемый очаг (если известен)',[['skin','Кожа/мягкие ткани или ангиогенный'],['other','Бронхолёгочный, урогенитальный, гинекологический или абдоминальный'],['unknown','Неизвестен']]), a.anaerobe==null&&q('anaerobe','Требуется анаэробное покрытие для цефалоспорина?',yesno));
- if(a.site==='SEP'&&group==='II') add(a.shock==null&&q('shock','Септический шок?',yesno),a.shock==='no'&&a.urosepsis==null&&q('urosepsis','Предполагаемый уросепсис?',yesno));
- if(a.site==='SEP'&&group==='IIIa'&&!a.focus3) add(q('focus3','Предполагаемый очаг?', [['mvp','Мочевыводящие пути'],['soft','Кожа/мягкие ткани'],['abd','Абдоминальный'],['surgery','Область хирургического вмешательства'],['other','Другой или неизвестен']]));
- if(a.site==='IAI'&&['I','II'].includes(group)&&a.pancreatitis==null) add(q('pancreatitis','Деструктивный панкреатит?',yesno));
- if(a.site==='IAI'&&['I','II'].includes(group)&&a.apache==null) add(q('apache','APACHE II', [['na','Не рассчитывался']],{kind:'number',min:0,max:71,placeholder:'Целое число от 0 до 71'}));
- if(a.site==='IAI'&&group==='I'&&a.apache!=null&&(a.apache==='na'||Number(a.apache)<(a.pancreatitis==='yes'?9:15))&&a.pid==null) add(q('pid','ВЗОМТ?',yesno));
- if(a.site==='IAI'&&group==='IIIb'&&a.efaecium==null) add(q('efaecium','Есть риск Enterococcus faecium?',yesno));
- if(a.site==='UTI'&&['I','IIIa'].includes(group)&&a.cystitis==null) add(q('cystitis','Цистит/уретрит без пиелонефрита или системной инфекции?',yesno));
- if(a.site==='UTI'&&group==='II') add(a.shock==null&&q('shock','Септический шок?',yesno),a.shock==='no'&&a.urosepsis==null&&q('urosepsis','Уросепсис?',yesno));
- if(a.site==='SSTI'&&group==='I'&&!a.form) add(q('form','Форма инфекции?', [['necrotic','Некротическая'],['erysipelas','Рожа'],['other','Другая']]));
- if(a.site==='SSTI'&&group==='I'&&a.form==='erysipelas'&&a.betaallergy==null) add(q('betaallergy','Аллергия на β-лактамы?',yesno));
- if(a.site==='SSTI'&&group==='II'&&a.necrotic==null) add(q('necrotic','Некротическая инфекция?',yesno));
- if(a.site==='LRT'&&['I','II'].includes(group)) {
-   const crit=['Необходимость ИВЛ (большой критерий)','Септический шок с вазопрессорами (большой критерий)','ЧДД ≥30/мин','PaO₂/FiO₂ ≤250','Мультилобарная инфильтрация','Нарушение сознания','Мочевина >7,1 ммоль/л','Лейкоциты <4×10⁹/л','Тромбоциты <100×10⁹/л','Температура <36 °C','Гипотензия с необходимостью интенсивной инфузии'];
-   if(!a.pneumonia) add(q('pneumonia','Оцените критерии тяжёлой ВП. Неизвестные значения отметьте отдельно.',crit.map((x,i)=>[String(i),x]),{kind:'multiCriteria',confirm:true}));
-   const pos=(a.pneumonia||[]).filter(i=>Number(i)>=2).length, major=(a.pneumonia||[]).includes('0')||(a.pneumonia||[]).includes('1')||a.shock==='yes', severe=major||pos>=3;
-   if(a.pneumonia&&a.pneumonia.includes('1')) a.shock='yes';
-   else if(a.pneumonia&&a.shock==null) add(q('shock','Септический шок с вазопрессорами?',yesno));
-   if(a.aspiration==null&&!(group==='II'&&a.shock==='yes')) add(q('aspiration','Аспирация предполагаемая или подтверждённая?',yesno));
- }
- if((a.site==='SSTI'&&group==='I')||(a.site==='LRT'&&group==='IIIb')) if(!a.mrsa) add(q('mrsa','Отметьте факторы риска MRSA, затем подтвердите список',mrsaOptions.map((x,i)=>[String(i),x]),{kind:'checks',confirm:true}));
- if(a.site==='LRT'&&group==='IIIb'&&a.colistinRoute==null) add(q('colistinRoute','Путь введения колистиметата натрия в схемах LRT-IIIb', [['iv','В/в'],['inhaled','Ингаляционно']]));
- if(a.site==='LRT'&&group==='IIIa'&&a.line==null) add(q('line','Выберите линию терапии для показа', [['first','1-я линия'],['second','2-я линия']]));
- if(!a.feverUnknown) add(q('feverUnknown','Есть лихорадка неясной этиологии, сохраняющаяся несмотря на адекватную АБТ?',yesno));
- if(a.feverUnknown==='yes'&&!a.neutropenia) add(q('neutropenia','Есть нейтропения?',yesno));
- if(a.feverUnknown==='yes'&&!a.icu) add(q('icu','Пациент находится в ОРИТ?',yesno));
- if(a.feverUnknown==='yes'&&a.feverHours==null) add(q('feverHours','Длительность лихорадки в часах',null,{kind:'number',min:0,step:'any',placeholder:'Часы'}));
- if(a.candida==null) add(q('candida','Candida spp. выявлена в ≥2 нестерильных локусах?',yesno));
- if(!a.candidaRisk) add(q('candidaRisk','Отметьте факторы группы R, затем подтвердите список',['Внутривенный катетер','Повторные абдоминальные операции','Полное парентеральное питание','ГКС/иммуносупрессоры','Перитонеальный диализ/гемодиализ'].map((x,i)=>[String(i),x]),{kind:'checks',confirm:true}));
- const fever=(a.feverUnknown==='yes'&&a.feverHours!=null&&((a.neutropenia==='yes'&&Number(a.feverHours)>48)||(a.icu==='yes'&&Number(a.feverHours)>96)));
- const candRisk=fever||a.candida==='yes'||(a.candidaRisk||[]).length>=2;
- if(candRisk&&!a.antifungalState) add(q('antifungalState','Риск IV типа: состояние пациента', [['stable','Стабильное'],['severe','Тяжёлое']]));
- if(candRisk&&a.antifungalAzole==null) add(q('antifungalAzole','Ранее применялись азолы?',yesno));
- if(candRisk&&!a.nonAlb) add(q('nonAlb','Выделена Candida non-albicans?', [['yes','Да'],['no','Нет'],['unknown','Нет результата']]));
- if(a.pregnancy==null) add(q('pregnancy','Беременность?', [['no','Нет'],['yes','Да'],['unknown','Неизвестно']]));
- if(a.pregnancy==='yes'&&!a.trimester) add(q('trimester','Триместр', [['1','I'],['2','II'],['3','III']]));
- const antifungalIndeterminate=candRisk&&a.antifungalState==='stable'&&a.antifungalAzole==='unknown'&&a.nonAlb!=='yes';
- const antifungalName=candRisk&&!antifungalIndeterminate?((a.antifungalState==='severe'||a.antifungalAzole==='yes'||a.nonAlb==='yes')?'Микафунгин':'Флуконазол'):null;
- if(!a.allergy){const candidates=combos({...a,group}).flat().map(x=>x.name);if(antifungalName)candidates.push(antifungalName);const opts=[...new Set(candidates)].sort((x,y)=>x.localeCompare(y,'ru')).map((name)=>[name,name]);add(q('allergy','Отметьте препараты, на которые у пациента есть аллергия. Если известной аллергии нет, оставьте список пустым и нажмите «Подтвердить и далее».',[['__none','Нет известных аллергий'],['__unknown','Аллергический анамнез неизвестен'],...opts],{kind:'checks',confirm:true}));}
- return out;
-}
-const yesno=[['yes','Да'],['no','Нет'],['unknown','Неизвестно']];
-const drug=(name,override)=>({name,dose:override||doses[name]||'Дозировка требует проверки по официальной инструкции конкретного препарата'});
-const group=(...names)=>names.map(n=>drug(n));
-function combos(a){
- const G=a.group, site=a.site; let sets=[]; const alt=(...drugs)=>drugs.map(x=>Array.isArray(x)?x:[x]);
- if(site==='SEP'&&G==='I'){
-   const anaerobeChoices=a.anaerobe==='unknown'?[false,true]:[a.anaerobe==='yes'];
-   const ceph=names=>names.flatMap(x=>anaerobeChoices.map(withAnaerobe=>group(x,...(withAnaerobe?['Метронидазол']:[]))));
-   if(a.focus==='skin') sets=ceph(['Цефазолин']).concat(['Амоксициллин/клавуланат','Ампициллин/сульбактам','Левофлоксацин','Моксифлоксацин'].map(x=>group(x)));
-   else if(a.focus==='other') sets=ceph(['Цефотаксим','Цефтриаксон','Цефепим']).concat(['Амоксициллин/клавуланат','Ампициллин/сульбактам','Левофлоксацин','Моксифлоксацин'].map(x=>group(x)));
-   else sets=ceph(['Цефазолин','Цефотаксим','Цефтриаксон','Цефепим']).concat(['Амоксициллин/клавуланат','Ампициллин/сульбактам','Левофлоксацин','Моксифлоксацин'].map(x=>group(x)));
- }
- else if(site==='SEP'&&G==='II') sets=a.shock==='yes'?[group('Имипенем/циластатин'),group('Меропенем'),group('Биапенем')]:[...['Цефтриаксон/сульбактам','Цефотаксим/сульбактам','Эртапенем'].map(x=>group(x)),...(a.urosepsis==='yes'?[group('Фосфомицин')]:[])];
- else if(site==='SEP'&&G==='IIIa') sets=[...['Цефоперазон/сульбактам','Цефепим/сульбактам','Имипенем/циластатин','Меропенем','Биапенем'].map(x=>group(x)),...(a.focus3==='mvp'?[group('Фосфомицин')]:[]),...['soft','abd','surgery'].includes(a.focus3)?[group('Тигециклин')]:[]];
- else if(site==='SEP'&&G==='IIIb') sets=[group('Полимиксин','Тигециклин'),group('Колистиметат натрия','Тигециклин'),group('Цефтазидим/авибактам'),group('Цефтазидим/авибактам','Азтреонам'),...['Имипенем/циластатин','Меропенем','Биапенем'].flatMap(x=>['Полимиксин','Колистиметат натрия'].flatMap(y=>[group(x,y),group(x,y,'Тигециклин')]))];
- else if(site==='IAI'&&G==='I'){
-   const severe=Number(a.apache)>=(a.pancreatitis==='yes'?9:15);
-   if(severe) sets=[group('Амоксициллин/клавуланат'),group('Эртапенем')];
-   else if(a.pid==='yes') sets=[group('Цефотаксим','Метронидазол','Доксициклин'),group('Цефтриаксон','Метронидазол','Доксициклин'),group('Ампициллин/сульбактам','Доксициклин')];
-   else sets=[group('Цефотаксим','Метронидазол'),group('Цефтриаксон','Метронидазол'),group('Левофлоксацин','Метронидазол'),group('Моксифлоксацин'),group('Ампициллин/сульбактам')];
- } else if(site==='IAI'&&G==='II'){
-   const severe=Number(a.apache)>=(a.pancreatitis==='yes'?9:15);
-   sets=severe?[...['Имипенем/циластатин','Меропенем','Биапенем'].flatMap(x=>['Ванкомицин','Линезолид'].map(y=>group(x,y))),...['Ванкомицин','Линезолид'].map(y=>[drug('Эртапенем','Для этой тяжёлой ветви альтернатива требует клинической проверки'),drug(y)])]:['Цефтриаксон/сульбактам','Цефотаксим/сульбактам','Цефепим/сульбактам','Эртапенем'].map(x=>group(x));
- } else if(site==='IAI'&&G==='IIIa') sets=[group('Цефоперазон/сульбактам'),group('Цефепим/сульбактам'),...['Имипенем/циластатин','Меропенем','Биапенем'].flatMap(x=>[group(x),group(x,'Ванкомицин'),group(x,'Линезолид')]),group('Тигециклин')];
- else if(site==='IAI'&&G==='IIIb') {const base=[group('Полимиксин','Тигециклин'),group('Колистиметат натрия','Тигециклин'),group('Цефтазидим/авибактам','Метронидазол'),group('Цефтазидим/авибактам','Метронидазол','Азтреонам'),...['Имипенем/циластатин','Меропенем','Биапенем'].flatMap(x=>['Колистиметат натрия','Полимиксин'].flatMap(y=>[group(x,y),group(x,y,'Тигециклин')]))];sets=a.efaecium==='yes'?base.map(s=>[...s,drug('Линезолид')]):a.efaecium==='unknown'?[...base,...base.map(s=>[...s,drug('Линезолид')])]:base;}
- else if(site==='UTI'&&G==='I') sets=a.cystitis==='yes'?[group('Нитрофурантоин')]:['Цефтриаксон','Цефотаксим','Цефтазидим','Левофлоксацин','Амикацин'].map(x=>group(x));
- else if(site==='UTI'&&G==='II') sets=a.shock==='yes'?['Имипенем/циластатин','Меропенем','Биапенем'].map(x=>group(x)):['Цефтриаксон/сульбактам','Цефотаксим/сульбактам','Цефепим/сульбактам','Амикацин',...(a.urosepsis==='yes'?['Фосфомицин']:[])].map(x=>group(x));
- else if(site==='UTI'&&G==='IIIa') sets=a.cystitis==='yes'?[group('Нитрофурантоин','Амикацин')]:['Фосфомицин','Амикацин','Цефепим/сульбактам','Эртапенем','Имипенем/циластатин','Меропенем','Биапенем'].map(x=>group(x));
- else if(site==='UTI'&&G==='IIIb') sets=[group('Полимиксин','Фосфомицин'),group('Цефтазидим/авибактам','Азтреонам'),...['Имипенем/циластатин','Меропенем','Биапенем'].flatMap(x=>[group(x,'Колистиметат натрия'),group(x,'Полимиксин')])];
- else if(site==='SSTI'&&G==='I'){
-   if(a.form==='necrotic') sets=[group('Ампициллин/сульбактам','Клиндамицин'),group('Цефепим','Клиндамицин'),group('Эртапенем'),group('Цефтаролин','Клиндамицин'),group('Левофлоксацин','Клиндамицин').map(d=>d.name==='Левофлоксацин'?drug(d.name,'500 мг в/в каждые 12 ч'):d)];
-   else if(a.form==='erysipelas') sets=a.betaallergy==='yes'?[group('Клиндамицин')]:['Ампициллин/сульбактам','Амоксициллин/клавуланат','Цефазолин','Цефуроксим','Цефтриаксон'].map(x=>group(x));
-   else sets=['Амоксициллин/клавуланат','Ампициллин/сульбактам','Цефазолин','Цефуроксим','Клиндамицин','Левофлоксацин','Пазуфлоксацин'].map(x=>group(x));
-   if((a.mrsa||[]).length) sets=sets.flatMap(s=>s.some(d=>['Ванкомицин','Линезолид'].includes(d.name))?[s]:[[...s,drug('Ванкомицин')],[...s,drug('Линезолид')]]);
- } else if(site==='SSTI'&&G==='II') sets=a.necrotic==='yes'?['Клиндамицин','Линезолид','Тигециклин'].map(x=>group('Меропенем',x)):['Цефоперазон/сульбактам','Цефепим/сульбактам','Эртапенем','Имипенем/циластатин','Меропенем','Линезолид'].map(x=>group(x));
- else if(site==='SSTI'&&G==='IIIa') sets=['Цефоперазон/сульбактам','Цефепим/сульбактам','Имипенем/циластатин','Меропенем'].flatMap(x=>[group(x),...['Линезолид','Ванкомицин','Тигециклин'].map(y=>group(x,y))]);
- else if(site==='SSTI'&&G==='IIIb') sets=[group('Полимиксин','Тигециклин'),...['Имипенем/циластатин','Меропенем','Биапенем'].flatMap(x=>['Линезолид','Тигециклин'].map(y=>group(x,'Полимиксин',y)))];
- else if(site==='LRT'&&G==='I'){
-   const severe=severeLrt(a), asp=a.aspiration==='yes';
-   if(!severe) sets=asp?[group('Ампициллин/сульбактам'),group('Амоксициллин/клавуланат')]:['Цефотаксим','Цефтриаксон','Ампициллин/сульбактам','Амоксициллин/клавуланат'].map(x=>group(x));
-   else sets=(asp?['Ампициллин/сульбактам','Амоксициллин/клавуланат']:['Цефотаксим','Цефтриаксон','Ампициллин/сульбактам','Амоксициллин/клавуланат']).flatMap(x=>['Азитромицин','Кларитромицин','Левофлоксацин','Моксифлоксацин'].map(y=>group(x,y)));
-   sets=sets.map(s=>s.map(d=>d.name==='Цефтриаксон'&&severe?drug(d.name,'4 г/сут'):d).map(d=>d.name==='Левофлоксацин'&&severe?drug(d.name,'500 мг каждые 12 ч'):d));
- } else if(site==='LRT'&&G==='II'){
-   if(a.shock==='yes') sets=[...['Имипенем/циластатин','Меропенем','Биапенем'].flatMap(x=>['Азитромицин','Кларитромицин','Левофлоксацин','Моксифлоксацин'].map(y=>y==='Левофлоксацин'?[drug(x),drug(y,'500 мг каждые 12 ч')]:group(x,y)))];
-   else if(!severeLrt(a)) sets=a.aspiration==='yes'?[group('Ампициллин/сульбактам'),group('Амоксициллин/клавуланат')]:[group('Цефтриаксон','Сульбактам отдельно'),group('Цефтриаксон'),group('Цефотаксим','Сульбактам отдельно'),group('Цефотаксим'),group('Цефепим','Сульбактам отдельно'),group('Цефепим')].map(s=>s.map(d=>d.name==='Цефтриаксон'?drug(d.name,'4 г/сут'):d));
-   else sets=(a.aspiration==='yes'?['Ампициллин/сульбактам','Амоксициллин/клавуланат']:['Ампициллин/сульбактам','Амоксициллин/клавуланат']).flatMap(x=>['Левофлоксацин','Моксифлоксацин'].map(y=>y==='Левофлоксацин'?[drug(x),drug(y,'500 мг каждые 12 ч')]:group(x,y)));
-   if(a.shock!=='yes'&&severeLrt(a)&&a.aspiration!=='yes') sets.push(...['Эртапенем','Цефтаролин'].flatMap(x=>['Азитромицин','Кларитромицин','Левофлоксацин','Моксифлоксацин'].map(y=>y==='Левофлоксацин'?[drug(x),drug(y,'500 мг каждые 12 ч')]:group(x,y))));
- } else if(site==='LRT'&&G==='IIIa') sets=(a.line==='second'?['Имипенем/циластатин','Меропенем','Биапенем']:['Цефоперазон/сульбактам','Цефепим/сульбактам','Эртапенем']).map(x=>group(x));
- else if(site==='LRT'&&G==='IIIb'){
-   const colist=drug('Колистиметат натрия',a.colistinRoute==='inhaled'?'3 млн МЕ ингаляционно каждые 12 ч; путь введения выбирает врач':'4,5 млн МЕ в/в каждые 12 ч; нагрузочная 9 млн МЕ при жизнеугрожающей инфекции; системный режим только после проверки функции почек и единиц препарата');
-   const carb=['Имипенем/циластатин','Меропенем','Биапенем'];
-   sets=[group('Полимиксин','Тигециклин'),group('Цефтазидим/авибактам','Метронидазол'),group('Цефтазидим/авибактам','Метронидазол','Азтреонам'),[colist,drug('Тигециклин')]];
-   sets.push(...carb.flatMap(x=>[[colist,drug(x)],[colist,drug(x),drug('Тигециклин')]]));
-   if((a.mrsa||[]).length) sets=sets.flatMap(s=>[[...s,drug('Линезолид')],[...s,drug('Ванкомицин')]]);
- }
- return sets;
-}
-function severeLrt(a){const p=a.pneumonia||[];const minor=p.filter(i=>Number(i)>=2).length;return p.includes('0')||p.includes('1')||a.shock==='yes'||minor>=3;}
-function eligibility(s,a){let warns=[];const names=s.map(d=>d.name);const allergies=Array.isArray(a.allergy)?a.allergy.filter(x=>!['__none','__unknown'].includes(x)):[];const allergen=names.find(n=>allergies.includes(n));if(allergen)return {ok:false,why:`исключено: отмечена аллергия на ${allergen}.`};if((a.allergy||[]).includes('__unknown'))warns.push('Аллергологический анамнез неизвестен; проверить до назначения.');if(answers.unknownCriteria) warns.push('Часть критериев тяжести ВП неизвестна; уточните клинические данные.');if(a.pregnancy==='unknown') warns.push('Статус беременности неизвестен — уточнить до назначения.');
- if(a.pregnancy==='yes') for(const d of s){const n=d.name;const life=['Амикацин','Имипенем/циластатин','Моксифлоксацин','Тигециклин','Каспофунгин','Флуконазол'];const benefit=['Азитромицин','Ампициллин/сульбактам','Линезолид','Меропенем','Нитрофурантоин','Полимиксин','Фосфомицин','Цефоперазон/сульбактам','Эртапенем'];const avoid=['Кларитромицин','Цефтаролин'];const noKnownHarm=['Амоксициллин/клавуланат','Клиндамицин','Цефазолин','Цефепим','Цефотаксим','Цефуроксим','Цефтазидим/авибактам'];if(n==='Доксициклин')return {ok:false,why:'исключено по локальной таблице: доксициклин противопоказан при беременности.'};if(a.trimester==='1'&&['Ванкомицин','Метронидазол'].includes(n))return {ok:false,why:'исключено по локальной таблице для I триместра.'};if(n==='Ванкомицин')warns.push(a.trimester==='1'?'Ванкомицин: исключён в I триместре.':'Ванкомицин: только по жизненным показаниям.');else if(n==='Метронидазол'&&a.trimester!=='1')warns.push('Метронидазол: осторожность.');if(life.includes(n))warns.push(`${n}: только по жизненным показаниям согласно локальной таблице.`);else if(benefit.includes(n))warns.push(`${n}: оценить превышение пользы над риском.`);else if(avoid.includes(n))warns.push(`${n}: избегать, кроме превышения пользы над риском.`);else if(n==='Азтреонам')warns.push('Азтреонам: осторожность.');else if(noKnownHarm.includes(n))warns.push(`${n}: в локальной таблице нет сведений о вредном влиянии; это не подтверждает безопасность.`);else if(!['Ванкомицин','Метронидазол'].includes(n))warns.push(`${n}: в локальной таблице нет данных; проверить инструкцию и не считать разрешённым по умолчанию.`);}
- return {ok:true,warns};}
-function render(){step=history.length;const qs=questions();if(answers.site==='OTHER'){renderOther();return;}if(qs.length===0){renderResult();return;}renderQuestion(qs[0],step+1);}
-function renderQuestion(item,index){
- if(!item){renderResult();return;}
- const selected=answers[item.id];const kind=item.kind||'radio';let input='';
- const buttons=opts=>`<div class="choices">${opts.map(([value,label])=>`<button type="button" class="choice choice-option" data-value="${esc(value)}"><span>${esc(label)}</span></button>`).join('')}</div>`;
- if(kind==='checks'||kind==='multiCriteria'){
-   const vals=selected||[];
-   input=`<div class="choices">${item.opts.map(([value,label])=>`<label class="choice"><input type="checkbox" value="${esc(value)}" ${vals.includes(value)?'checked':''}><span>${esc(label)}</span></label>`).join('')}</div>${kind==='multiCriteria'?`<label class="choice"><input type="checkbox" id="unknownCriteria" ${answers.unknownCriteria?'checked':''}><span>Есть критерии, которые сейчас неизвестны</span></label>`:''}`;
- } else if(kind==='number'){
-   input=`${item.opts?buttons(item.opts):''}<div class="field"><label for="numeric">${esc(item.title)}</label><input id="numeric" type="number" min="${item.min??''}" max="${item.max??''}" step="${item.step??1}" inputmode="decimal" placeholder="${esc(item.placeholder||'')}" value="${selected??''}"></div>`;
- } else input=buttons(item.opts);
- const requiresContinue=['checks','multiCriteria','number'].includes(kind);
- app.innerHTML=`<div class="panel"><p class="progress">Шаг ${index}</p><h2 id="questionTitle">${esc(item.title)}</h2>${item.confirm?'<p class="hint">Отметьте все подходящие пункты. Подтверждённый пустой список означает, что все пункты проверены.</p>':''}<div id="inputArea">${input}</div><p class="validation" id="validation" role="alert"></p><div class="actions">${requiresContinue?`<button class="button button-primary" id="continueBtn">${kind==='number'?'Продолжить':'Подтвердить выбор'}</button>`:''}${history.length?'<button class="button button-secondary" id="backBtn">Назад</button>':''}<button class="button button-secondary" id="resetBtn">Сброс</button></div></div>`;
- document.querySelectorAll('.choice-option').forEach(button=>button.addEventListener('click',()=>selectChoice(item,button.dataset.value)));
- document.querySelector('#continueBtn')?.addEventListener('click',()=>save(item));
- document.querySelector('#backBtn')?.addEventListener('click',backOne);
- document.querySelector('#resetBtn').onclick=reset;
- window.scrollTo(0,0);
-}
-function snapshotAnswers(){return JSON.parse(JSON.stringify(answers));}
-function advanceWith(item,value){history.push(snapshotAnswers());answers[item.id]=value;step=history.length;selectedSchemeIndices=null;render();}
-function selectChoice(item,value){advanceWith(item,value);}
-function save(item){
- const kind=item.kind||'radio';let value;
- if(kind==='checks'||kind==='multiCriteria'){
-   value=[...document.querySelectorAll('#inputArea input[type=checkbox]:checked')].filter(x=>x.id!=='unknownCriteria').map(x=>x.value);
-   history.push(snapshotAnswers());answers[item.id]=value;
-   if(kind==='multiCriteria')answers.unknownCriteria=!!document.querySelector('#unknownCriteria')?.checked;
- } else if(kind==='number'){
-   const num=document.querySelector('#numeric')?.value;
-   if(num==='')return error('Введите значение или выберите «Не рассчитывался».');
-   value=Number(num);
-   if(!Number.isFinite(value)||value<item.min||(item.max!=null&&value>item.max)||(item.step!=='any'&&!Number.isInteger(value)))return error('Введите значение в допустимом диапазоне.');
-   history.push(snapshotAnswers());answers[item.id]=value;
- } else return;
- step=history.length;selectedSchemeIndices=null;render();
-}
-function backOne(){
- if(!history.length)return;
- const previous=history.pop();
- for(const key of Object.keys(answers))delete answers[key];
- Object.assign(answers,previous);step=history.length;selectedSchemeIndices=null;render();
-}
-function error(text){document.querySelector('#validation').textContent=text;}
-function renderOther(){app.innerHTML=`<div class="panel"><h2>В алгоритме нет этой локализации</h2><p class="hint">В предоставленном документе схема для выбранной локализации не предусмотрена.</p><div class="actions">${history.length?'<button class="button button-secondary" id="backBtn">Назад</button>':''}<button class="button button-primary" id="homeOnly">На главную</button><button class="button button-secondary" id="resetBtn">Сброс</button></div></div>`;document.querySelector('#backBtn')?.addEventListener('click',backOne);document.querySelector('#homeOnly').onclick=reset;document.querySelector('#resetBtn').onclick=reset;window.scrollTo(0,0);}
-function weightDose(d,kg){if(!kg)return d.dose;const f=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n);if(d.name==='Амикацин')return `5 мг/кг каждые 8 ч (${f(5*kg)} мг) или 7,5 мг/кг каждые 12 ч (${f(7.5*kg)} мг); вариант 15–20 мг/кг каждые 24 ч по ВК (${f(15*kg)}–${f(20*kg)} мг); ТЛМ.`;if(d.name==='Флуконазол')return `12 мг/кг в 1-й день (${f(12*kg)} мг), затем 6 мг/кг каждые 24 ч (${f(6*kg)} мг), в/в или внутрь.`;return d.dose;}
-function unresolvedBranch(a){
- if(a.site==='SEP'&&a.group==='II'&&(a.shock==='unknown'||a.shock==='no'&&a.urosepsis==='unknown'))return true;
- if(a.site==='IAI'&&['I','II'].includes(a.group)&&a.pancreatitis==='unknown'&&a.apache!=null&&a.apache!=='na'&&Number(a.apache)>=9&&Number(a.apache)<15)return true;
- if(a.site==='IAI'&&a.group==='I'&&a.pid==='unknown')return true;
- if(a.site==='UTI'&&(['I','IIIa'].includes(a.group)&&a.cystitis==='unknown'||a.group==='II'&&(a.shock==='unknown'||a.shock==='no'&&a.urosepsis==='unknown')))return true;
- if(a.site==='SSTI'&&a.group==='I'&&a.form==='erysipelas'&&a.betaallergy==='unknown')return true;
- if(a.site==='SSTI'&&a.group==='II'&&a.necrotic==='unknown')return true;
- if(a.site==='LRT'&&['I','II'].includes(a.group)&&(a.shock==='unknown'||(a.group==='I'||a.shock!=='yes')&&a.aspiration==='unknown'))return true;
- return false;
-}
-function schemeLineTag(a){if(a.site==='LRT'&&a.group==='IIIa')return a.line==='second'?'2-я линия':'1-я линия';if(['SEP','UTI'].includes(a.site)&&a.group==='II')return a.shock==='yes'?'2-я линия':'1-я линия';return '';}
-function renderResult(){
- const sets=combos(answers);
- const risk=(answers.feverUnknown==='yes'&&answers.feverHours!=null&&((answers.neutropenia==='yes'&&Number(answers.feverHours)>48)||(answers.icu==='yes'&&Number(answers.feverHours)>96)))||answers.candida==='yes'||(answers.candidaRisk||[]).length>=2;
- const candidaUnknown=answers.feverUnknown==='unknown'||answers.candida==='unknown'||(answers.feverUnknown==='yes'&&((answers.neutropenia==='unknown'&&!(answers.icu==='yes'&&Number(answers.feverHours)>96))||(answers.icu==='unknown'&&!(answers.neutropenia==='yes'&&Number(answers.feverHours)>48))));
- const antifungalIndeterminate=risk&&answers.antifungalState==='stable'&&answers.antifungalAzole==='unknown'&&answers.nonAlb!=='yes';
- const antifungalName=risk&&!antifungalIndeterminate?((answers.antifungalState==='severe'||answers.antifungalAzole==='yes'||answers.nonAlb==='yes')?'Микафунгин':'Флуконазол'):null;
- const antifungalAllergy=antifungalName&&(answers.allergy||[]).includes(antifungalName);
- const incomplete=unresolvedBranch(answers)||(answers.site==='LRT'&&answers.pneumonia&&(answers.shock==='unknown'||(answers.unknownCriteria&&!severeLrt(answers))));
- const eligible=sets.map((s,i)=>({s,i,check:eligibility(s,answers)}));
- const accepted=incomplete?[]:eligible.filter(x=>x.check.ok);
- const rejected=eligible.filter(x=>!x.check.ok);
- const warnings=[];
- if(answers.group==='IIIb'||answers.shock==='yes'||answers.site==='SEP') warnings.push('Требуется консультация клинического фармаколога / срочное клиническое согласование согласно исходному алгоритму.');
- if(answers.site==='SSTI'&&answers.group==='I'&&answers.form==='necrotic') warnings.push('Некротическая инфекция: срочная оценка хирургом для контроля очага.');
- if(answers.site==='LRT'&&answers.group==='I'&&answers.shock==='yes') warnings.push('При шоке в I типе показана тяжёлая схема I типа; срочно согласовать тактику.');
- if(incomplete) warnings.push('Неопределённость по критериям тяжести/шока может изменить ветвление. Уточните данные.');
- if(candidaUnknown) warnings.push('Оценка риска инвазивного кандидоза содержит неизвестные данные; неизвестное не принято за отрицательное.');
- if(antifungalIndeterminate) warnings.push('Риск инвазивного кандидоза отмечен, но данных о предшествующих азолах недостаточно для выбора антимикотика; уточните анамнез.');
- if(antifungalName&&answers.nonAlb==='unknown') warnings.push('Вид Candida не определён; чувствительность к флуконазолу не считается доказанной.');
- if(selectedSchemeIndices===null){
-   app.innerHTML=`<div class="panel"><p class="progress">Результат · выбор схемы</p><h2>Выберите одну или несколько схем</h2><p class="hint">${esc(labels[answers.site])} · группа ${esc(answers.group||'')}. Комбинации с «+» выбираются целиком.</p>${warnings.map(w=>`<div class="alert">${esc(w)}</div>`).join('')}${risk?'<div class="alert">Отмечены критерии риска инвазивного кандидоза. Это не подтверждает диагноз и не является безусловным показанием к антимикотику; требуется клиническая оценка.</div>':''}${incomplete?'<div class="alert alert-danger">Недостаточно данных для ветви тяжести ВП — схемы пока не показаны.</div>':''}${accepted.length?`<div class="choices">${accepted.map(({s,i})=>`<label class="choice scheme-choice"><input class="scheme-check" type="checkbox" value="${i}"><span><b>Вариант ${i+1}${schemeLineTag(answers)?' · '+schemeLineTag(answers):''}</b><small>${s.map(d=>esc(d.name)).join(' + ')}</small></span></label>`).join('')}</div>`:'<p class="empty">Нет допустимых схем по отмеченным ограничениям. Нужна индивидуальная клиническая оценка.</p>'}${rejected.map(x=>`<div class="alert alert-danger">Вариант ${x.i+1}: ${esc(x.check.why)}</div>`).join('')}<p class="validation" id="selectionError" role="alert"></p><div class="actions"><button class="button button-primary" id="showSelected" ${accepted.length?'':'disabled'}>Показать дозы выбранных схем</button><button class="button button-secondary" id="homeOnly">На главную</button><button class="button button-secondary" id="resetBtn">Сброс</button>${step>0?'<button class="button button-secondary" id="backBtn">Назад к вопросам</button>':''}</div></div>`;
-   document.querySelector('#showSelected').onclick=()=>{const chosen=[...document.querySelectorAll('.scheme-check:checked')].map(x=>Number(x.value));if(!chosen.length){document.querySelector('#selectionError').textContent='Выберите минимум одну схему.';return;}selectedSchemeIndices=chosen;const needWeight=chosen.some(i=>eligible.find(x=>x.i===i)?.s.some(d=>/мг\/кг/.test(d.dose)))||(antifungalName==='Флуконазол'&&!antifungalAllergy);if(needWeight){renderWeightStep();return;}renderResult();};
-   document.querySelector('#homeOnly').onclick=reset;document.querySelector('#resetBtn').onclick=reset;document.querySelector('#backBtn')?.addEventListener('click',backOne);window.scrollTo(0,0);
-   return;
- }
- const selected=accepted.filter(x=>selectedSchemeIndices.includes(x.i));
- const selectedNames=selected.flatMap(x=>x.s.map(d=>d.name));
- const resultWarnings=[...warnings];
- if(selectedNames.some(n=>['Тигециклин','Полимиксин','Колистиметат натрия','Цефтазидим/авибактам','Азтреонам','Фосфомицин','Биапенем'].includes(n)))resultWarnings.push('Для выбранных препаратов резерва необходима консультация клинического фармаколога.');
- if(selectedNames.some(n=>['Меропенем','Цефепим/сульбактам','Цефотаксим/сульбактам','Линезолид'].includes(n)))resultWarnings.push('Согласуйте выбранный препарат с клиническим фармакологом в рабочее время.');
- const antifungal=antifungalName?antifungalAllergy?`<div class="alert alert-danger">${esc(antifungalName)} исключён из карточки: отмечена аллергия. Требуется индивидуальная оценка.</div>`:`<article class="scheme"><h3>Отдельно: оценка IV типа</h3><p>После клинической оценки показаний: <b>${esc(antifungalName)}</b> — ${esc(weightDose(drug(antifungalName),answers.weight))}.</p>${answers.pregnancy==='yes'?`<p class="alert">${antifungalName==='Флуконазол'?'Флуконазол: только по жизненным показаниям при беременности согласно локальной таблице.':'Микафунгин отсутствует в локальной таблице беременности; проверить инструкцию конкретного препарата.'}</p>`:''}${answers.pregnancy==='unknown'?'<p class="alert">Статус беременности неизвестен — уточнить до назначения.</p>':''}</article>`:'';
- app.innerHTML=`<div class="panel"><p class="progress">Результат</p><h2>Выбранные схемы и дозы</h2><p class="hint">${esc(labels[answers.site])} · группа ${esc(answers.group||'')}</p>${resultWarnings.map(w=>`<div class="alert">${esc(w)}</div>`).join('')}${selected.map(({s,i,check})=>`<article class="scheme"><h3>Вариант ${i+1}${schemeLineTag(answers)?' · '+schemeLineTag(answers):''}</h3><ul>${s.map(d=>`<li><b>${esc(d.name)}</b> — ${esc(weightDose(d,answers.weight))}${check.warns.map(w=>`<div class="alert">${esc(w)}</div>`).join('')}</li>`).join('')}</ul></article>`).join('')}${antifungal}<div class="alert">Стандартные дозы для взрослых с сохранной функцией почек; при её нарушении проверить коррекцию. Спорные или отсутствующие в таблице режимы не являются готовым назначением.</div><div class="actions"><button class="button button-primary" id="editSchemes">Изменить выбор</button><button class="button button-secondary" id="homeOnly">На главную</button><button class="button button-secondary" id="resetBtn">Новый расчёт</button></div></div>`;
- document.querySelector('#editSchemes').onclick=()=>{selectedSchemeIndices=null;renderResult();};document.querySelector('#homeOnly').onclick=reset;document.querySelector('#resetBtn').onclick=reset;window.scrollTo(0,0);
-}
-function renderWeightStep(){
- app.innerHTML='<div class="panel"><p class="progress">Результат · доза по массе</p><h2>Введите массу тела</h2><p class="hint">В выбранной схеме есть препарат с дозой в мг/кг. Массу используем только для расчёта указанной дозы; почечную коррекцию калькулятор не выполняет.</p><div class="field"><label for="weightInput">Масса тела, кг</label><input id="weightInput" type="number" min="1" max="300" step="any" inputmode="decimal" placeholder="кг"></div><p class="validation" id="weightError" role="alert"></p><div class="actions"><button class="button button-primary" id="weightContinue">Показать выбранные схемы</button><button class="button button-secondary" id="weightBack">Назад</button><button class="button button-secondary" id="weightHome">На главную</button><button class="button button-secondary" id="weightReset">Сброс</button></div></div>';
- document.querySelector('#weightContinue').onclick=()=>{const v=Number(document.querySelector('#weightInput').value);if(!Number.isFinite(v)||v<1||v>300){document.querySelector('#weightError').textContent='Введите массу от 1 до 300 кг.';return;}answers.weight=v;renderResult();};
- document.querySelector('#weightBack').onclick=()=>renderResult();document.querySelector('#weightHome').onclick=reset;document.querySelector('#weightReset').onclick=reset;window.scrollTo(0,0);
-}
-function reset(){for(const k of Object.keys(answers))delete answers[k];history=[];selectedSchemeIndices=null;step=0;render();window.scrollTo(0,0);}
-function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-document.querySelector('#homeBtn').addEventListener('click',reset);render();
+(() => {
+  "use strict";
+
+  const app = document.getElementById("app");
+  const homeBtn = document.getElementById("homeBtn");
+  const DATA_URL = "data/decision-tree-v1.json";
+
+  let model = null;
+  let state = {};
+  let history = [];
+
+  const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[ch]));
+
+  const button = (label, action, value, primary) =>
+    '<button type="button" class="button ' + (primary ? "button-primary" : "button-secondary") +
+    '" data-action="' + esc(action) + '"' +
+    (value == null ? "" : ' data-value="' + esc(value) + '"') + ">" + esc(label) + "</button>";
+
+  const choiceButton = (label, action, value, detail) =>
+    '<button type="button" class="choice choice-option" data-action="' + esc(action) +
+    '" data-value="' + esc(value) + '"><span><strong>' + esc(label) +
+    "</strong>" + (detail ? "<small>" + esc(detail) + "</small>" : "") + "</span></button>";
+
+  const checkbox = (id, label, detail) =>
+    '<label class="choice"><input type="checkbox" id="' + esc(id) + '"><span>' +
+    esc(label) + (detail ? "<small>" + esc(detail) + "</small>" : "") + "</span></label>";
+
+  const radioGroup = (id, label, options) => {
+    let html = '<fieldset class="field"><legend>' + esc(label) + "</legend><div class=\"choices\">";
+    options.forEach((o) => {
+      html += '<label class="choice"><input type="radio" name="' + esc(id) + '" value="' +
+        esc(o.value) + '"><span>' + esc(o.label) +
+        (o.detail ? "<small>" + esc(o.detail) + "</small>" : "") + "</span></label>";
+    });
+    html += "</div></fieldset>";
+    return html;
+  };
+
+  function panel(title, hint, body, actions, step) {
+    app.innerHTML =
+      '<div class="panel">' +
+        (step ? '<p class="progress">' + esc(step) + "</p>" : "") +
+        "<h2>" + esc(title) + "</h2>" +
+        (hint ? '<p class="hint">' + esc(hint) + "</p>" : "") +
+        body +
+        '<div class="actions">' + actions + "</div>" +
+      "</div>";
+  }
+
+  function go(screen) {
+    history.push(state.screen);
+    state.screen = screen;
+    render();
+  }
+
+  function back() {
+    if (!history.length) return reset();
+    state.screen = history.pop();
+    render();
+  }
+
+  function reset() {
+    history = [];
+    state = {
+      screen:"home",
+      answers:{},
+      routeOptions:[],
+      warnings:[]
+    };
+    render();
+  }
+
+  function stepNumber() {
+    const order = ["home","setting","community","nosocomial","manualGroup","local","candida","result"];
+    const i = order.indexOf(state.screen);
+    return "Шаг " + (i < 0 ? 1 : i + 1) + " из " + order.length;
+  }
+
+  function renderHome() {
+    const options = model.entry.options.filter((x) => x.value !== "OTHER");
+    let body = '<div class="choices">';
+    options.forEach((x) => {
+      body += choiceButton(x.label, "localization", x.value);
+    });
+    body += choiceButton("Другая локализация", "other-localization", "OTHER",
+      "В этой версии отдельный маршрут не предусмотрен.");
+    body += "</div>";
+    panel("Выберите локализацию инфекции",
+      "Маршруты построены по СКАТ-2025. Локальный приказ МОКМЦ используется только для фильтра конечных препаратов.",
+      body, "", stepNumber());
+  }
+
+  function renderSetting() {
+    let body = '<div class="choices">';
+    model.stratification.infectionSetting.options.forEach((x) => {
+      body += choiceButton(x.label, "setting", x.value, x.rule);
+    });
+    body += "</div>";
+    panel("Где возникла инфекция?",
+      "Граница между внебольничной и нозокомиальной инфекцией — 48 часов после поступления.",
+      body, button("Назад","back"), stepNumber());
+  }
+
+  function renderCommunity() {
+    let body = '<p><strong>Отметьте все факторы, которые присутствуют.</strong></p><div class="choices">';
+    model.stratification.community.factors.forEach((x, i) => {
+      body += checkbox("community-risk-" + i, x.label);
+    });
+    if (state.localization === "LRT") {
+      body += checkbox("community-pneumo-risk",
+        "В семье есть дети, посещающие дошкольные учреждения",
+        "Дополнительный фактор риска полирезистентного S. pneumoniae; учитывать только для респираторной локализации.");
+    }
+    body += checkbox("community-unknown",
+      "Не могу достоверно оценить хотя бы один фактор риска");
+    body += checkbox("community-reviewed",
+      "Все остальные факторы проверены");
+    body += "</div>";
+    panel("Факторы риска внебольничной инфекции",
+      "Если факторов нет, это можно считать отрицательным результатом только после проверки всех пунктов.",
+      body,
+      button("Назад","back") + button("Продолжить","community-next",null,true),
+      stepNumber());
+  }
+
+  function renderNosocomial() {
+    let body = radioGroup("prior-abt",
+      "Предшествующая АБТ или антибактериальная профилактика в текущую госпитализацию более 24 часов?",
+      [
+        {value:"yes",label:"Да"},
+        {value:"no",label:"Нет"},
+        {value:"unknown",label:"Неизвестно / длительность неясна"}
+      ]);
+    body += '<div class="field"><label for="days-icu">Дней в ОРИТ (если не было — 0)</label><input id="days-icu" type="number" min="0" step="1" inputmode="numeric" placeholder="Например, 0"></div>';
+    body += '<div class="field"><label for="days-ward">Дней вне ОРИТ (если не было — 0)</label><input id="days-ward" type="number" min="0" step="1" inputmode="numeric" placeholder="Например, 4"></div>';
+    body += '<p><strong>Факторы риска Carb-R</strong></p><div class="choices">';
+    model.stratification.nosocomial.carbRFactors.forEach((x, i) => {
+      body += checkbox("carbr-" + i, x);
+    });
+    body += checkbox("carbr-unknown","Не могу оценить хотя бы один фактор Carb-R");
+    body += checkbox("carbr-reviewed","Все факторы Carb-R проверены");
+    body += "</div>";
+    panel("Стратификация нозокомиальной инфекции",
+      "Укажите длительность пребывания и предшествующую АБТ. Если пациент не находился в одном из подразделений, укажите 0.",
+      body,
+      button("Назад","back") + button("Определить тип","nosocomial-next",null,true),
+      stepNumber());
+  }
+
+  function renderManualGroup() {
+    const isCommunity = state.setting === "community";
+    const choices = isCommunity
+      ? [{value:"I",label:"Тип I"},{value:"II",label:"Тип II"}]
+      : [{value:"IIIa",label:"Тип IIIa"},{value:"IIIb",label:"Тип IIIb"}];
+    let body = '<div class="alert">Автоматическая классификация невозможна: часть факторов неизвестна или попадает на границу, не определённую в СКАТ. Выберите тип после клинической оценки.</div><div class="choices">';
+    choices.forEach((x) => {
+      body += choiceButton(x.label,"manual-group",x.value);
+    });
+    body += "</div>";
+    panel("Требуется ручная стратификация",
+      "Неизвестные данные не приравниваются к отсутствию факторов риска.",
+      body, button("Назад","back"), stepNumber());
+  }
+
+  function renderLocal() {
+    const loc = state.localization;
+    const group = state.group;
+    let body = "";
+    let hint = "Ответьте на вопросы, предусмотренные выбранной ветвью СКАТ.";
+
+    if (loc === "SEP" && group === "I") {
+      body += radioGroup("sep-focus","Предполагаемый первичный очаг",[
+        {value:"skin",label:"Кожа, мягкие ткани или ангиогенный очаг"},
+        {value:"resp_uro_abd",label:"Бронхолёгочный, урогенитальный, гинекологический или абдоминальный"},
+        {value:"unknown",label:"Очаг не определён"}
+      ]);
+      body += checkbox("sep-anaerobic","Требуется анаэробное покрытие","Метронидазол — только условное дополнение по СКАТ.");
+    } else if (loc === "SEP" && group === "II") {
+      body += radioGroup("urosepsis","Есть ли предполагаемый уросепсис?",[
+        {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+      ]);
+      body += radioGroup("shock","Есть ли септический шок?",[
+        {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+      ]);
+    } else if (loc === "SEP" && group === "IIIa") {
+      body += '<p><strong>Отметьте локализации, для которых СКАТ предусматривает условные дополнения.</strong></p><div class="choices">';
+      body += checkbox("sep-uti","Инфекция мочевыводящих путей — фосфомицин");
+      body += checkbox("sep-tige","Инфекция кожи/мягких тканей, абдоминальная инфекция или ИОХВ — тигециклин");
+      body += "</div>";
+    } else if (loc === "UTI" && (group === "I" || group === "IIIa")) {
+      body += radioGroup("uti-form","Форма инфекции",[
+        {value:"other",label:"Пиелонефрит / осложнённая инфекция / другая форма"},
+        {value:"cystitis",label:"Цистит или уретрит"}
+      ]);
+    } else if (loc === "UTI" && group === "II") {
+      body += radioGroup("urosepsis","Уросепсис?",[
+        {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+      ]);
+      body += radioGroup("shock","Септический шок?",[
+        {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+      ]);
+    } else if (loc === "SSTI" && (group === "I" || group === "II")) {
+      body += radioGroup("ssti-form","Клиническая форма",[
+        {value:"general",label:"Инфекция кожи/мягких тканей без рожи и некротического процесса"},
+        {value:"erysipelas",label:"Рожа"},
+        {value:"necrotizing",label:"Некротическая инфекция"}
+      ]);
+      if (group === "I") {
+        body += radioGroup("beta-allergy","Аллергия на бета-лактамы?",[
+          {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+        ]);
+      }
+    } else if (loc === "LRT" && (group === "I" || group === "II")) {
+      body += radioGroup("pneumonia-severity","Тяжесть внебольничной пневмонии",[
+        {value:"nonsevere",label:"Нетяжёлое течение"},
+        {value:"severe",label:"Тяжёлое течение"}
+      ]);
+      if (group === "II") {
+        body += radioGroup("shock","Септический шок?",[
+          {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+        ]);
+      }
+    } else if (loc === "LRT" && group === "IIIb") {
+      body += radioGroup("mrsa","Есть факторы риска MRSA по СКАТ?",[
+        {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+      ]);
+    } else if (loc === "IAI" && group === "IIIb") {
+      body += radioGroup("efaecium","Есть риск Enterococcus faecium?",[
+        {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
+      ]);
+    }
+
+    panel("Уточнение локализационной ветви",
+      hint, body,
+      button("Назад","back") + button("Показать варианты","local-next",null,true),
+      stepNumber());
+  }
+
+  function renderCandida() {
+    const candida = model.commonPostRoute.invasiveCandida;
+    let body = '<div class="alert">Критерии IV типа в СКАТ требуют клинической оценки. Калькулятор не классифицирует риск автоматически.</div>';
+    body += '<p>' + esc(candida.sourceWording) + "</p><div class=\"choices\">";
+    candida.riskFactors.forEach((x) => {
+      body += '<div class="choice"><span>' + esc(x) + "</span></div>";
+    });
+    body += "</div>";
+    body += radioGroup("candida-confirm","После клинической оценки критерии IV типа выполнены?",[
+      {value:"yes",label:"Да"},
+      {value:"no",label:"Нет"},
+      {value:"uncertain",label:"Не уверен"}
+    ]);
+    body += radioGroup("candida-state","Если IV тип подтверждён, состояние пациента",[
+      {value:"stable",label:"Стабильное состояние, предшествующих азолов не было"},
+      {value:"severe",label:"Тяжёлое состояние и/или предшествующие азолы и/или Candida non-albicans"}
+    ]);
+    panel("Дополнительная оценка инвазивного кандидоза",
+      "Эта ветвь не заменяет клиническое решение о показаниях к упреждающей антифунгальной терапии.",
+      body,
+      button("Назад","back") + button("К результату","candida-next",null,true),
+      stepNumber());
+  }
+
+  function getOptions() {
+    const route = model.routes[state.localization];
+    const g = state.group;
+    let cards = [];
+    let notes = [];
+
+    if (state.localization === "SEP") {
+      if (g === "I") {
+        const focus = state.answers.focus || "unknown";
+        if (focus === "skin") cards.push({title:"По предполагаемому очагу",items:route.I.branches[0].options});
+        else if (focus === "resp_uro_abd") cards.push({title:"По предполагаемому очагу",items:route.I.branches[1].options});
+        else {
+          cards.push({title:"Возможные варианты при неустановленном очаге",items:route.I.branches[0].options.concat(route.I.branches[1].options)});
+          notes.push("Первичный очаг не определён: показаны обе группы по локализациям из СКАТ.");
+        }
+        cards.push({title:"Альтернативы",items:route.I.branches[2].options});
+        if (state.answers.anaerobic) notes.push("Метронидазол — условное дополнение при необходимости анаэробного покрытия.");
+      }
+      if (g === "II") {
+        let items = route.II.firstLine.slice();
+        if (state.answers.urosepsis === "yes") items = items.concat(route.II.conditional);
+        cards.push({title:"Первая линия",items});
+        if (state.answers.shock === "yes") cards.push({title:"Вторая линия при септическом шоке",items:route.II.secondLineIfSepticShock});
+        if (state.answers.shock === "unknown" || state.answers.urosepsis === "unknown") notes.push("Часть условий не установлена; не считать условные препараты автоматически показанными.");
+      }
+      if (g === "IIIa") {
+        let items = route.IIIa.base.slice();
+        if (state.answers.sepUti) items = items.concat(["Фосфомицин — при инфекции мочевыводящих путей"]);
+        if (state.answers.sepTige) items = items.concat(["Тигециклин — при инфекции кожи/мягких тканей, абдоминальной инфекции или ИОХВ"]);
+        cards.push({title:"Основные варианты",items});
+      }
+      if (g === "IIIb") cards.push({title:"Комбинированная терапия",items:route.IIIb.regimens});
+    }
+
+    if (state.localization === "IAI") {
+      const group = route[g];
+      if (g === "IIIb") {
+        cards.push({title:"Комбинированная терапия",items:group.regimens});
+        if (state.answers.efaecium === "yes") cards.push({title:"При риске Enterococcus faecium",items:["Линезолид"]});
+      } else {
+        cards.push({title:"Варианты по СКАТ после локального фильтра",items:group.options});
+      }
+    }
+
+    if (state.localization === "UTI") {
+      if (g === "I") {
+        cards.push({title:"Основные варианты",items:state.answers.utiForm === "cystitis" ? route.I.cystitisOrUrethritis : route.I.other});
+      }
+      if (g === "II") {
+        let items = route.II.options.slice();
+        if (state.answers.urosepsis === "yes") items.push("Фосфомицин — только при уросепсисе");
+        cards.push({title:"Основные варианты",items});
+        if (state.answers.shock === "yes") cards.push({title:"Вторая линия при септическом шоке",items:["Имипенем","Меропенем","Биапенем"]});
+        if (state.answers.urosepsis === "unknown" || state.answers.shock === "unknown") notes.push("Неизвестные условия не считаются выполненными.");
+      }
+      if (g === "IIIa") {
+        cards.push({title:"Варианты",items:state.answers.utiForm === "cystitis" ? route.IIIa.cystitisOrUrethritis : route.IIIa.other});
+      }
+      if (g === "IIIb") cards.push({title:"Комбинированная терапия",items:route.IIIb.regimens});
+    }
+
+    if (state.localization === "SSTI") {
+      if (g === "I") {
+        const form = state.answers.sstiForm || "general";
+        if (state.answers.betaAllergy === "yes") {
+          if (form === "necrotizing") {
+            notes.push("Сочетание некротической инфекции и аллергии на бета-лактамы не имеет готовой отфильтрованной схемы в этой модели; требуется клиническое решение.");
+          } else {
+            cards.push({title:"При аллергии на бета-лактамы",items:route.I.betaLactamAllergy});
+          }
+        } else if (form === "erysipelas") cards.push({title:"Рожа",items:route.I.erysipelas});
+        else if (form === "necrotizing") cards.push({title:"Некротическая инфекция",items:route.I.necrotizing});
+        else cards.push({title:"Основные варианты",items:route.I.general});
+      }
+      if (g === "II") {
+        if (state.answers.sstiForm === "necrotizing") cards.push({title:"Некротическая инфекция",items:route.II.necrotizing});
+        else cards.push({title:"Основные варианты",items:route.II.general});
+      }
+      if (g === "IIIa") cards.push({title:"Варианты",items:route.IIIa.options});
+      if (g === "IIIb") cards.push({title:"Комбинированная терапия",items:route.IIIb.regimens});
+    }
+
+    if (state.localization === "LRT") {
+      if (g === "I") {
+        cards.push({
+          title:state.answers.pneumoniaSeverity === "severe" ? "Тяжёлое течение" : "Нетяжёлое течение",
+          items:state.answers.pneumoniaSeverity === "severe" ? route.I.severe : route.I.nonsevere
+        });
+      }
+      if (g === "II") {
+        cards.push({
+          title:state.answers.pneumoniaSeverity === "severe" ? "Тяжёлое течение" : "Нетяжёлое течение",
+          items:state.answers.pneumoniaSeverity === "severe" ? route.II.severe : route.II.nonsevere
+        });
+        if (state.answers.shock === "yes") {
+          notes.push("Септический шок: общие рекомендации СКАТ указывают карбапенемы 2-й группы как вторую линию, но локализационная таблица СКАТ не определяет комбинацию. Требуется клиническое подтверждение.");
+          cards.push({title:"Дополнительная ветвь — требует клинического подтверждения",items:route.II.septicShock.options});
+        }
+      }
+      if (g === "IIIa") {
+        cards.push({title:"Первая линия",items:route.IIIa.firstLine});
+        cards.push({title:"Вторая линия",items:route.IIIa.secondLine});
+      }
+      if (g === "IIIb") {
+        cards.push({title:"Комбинированная терапия",items:route.IIIb.regimens});
+        if (state.answers.mrsa === "yes") cards.push({title:"Дополнение при риске MRSA",items:route.IIIb.MRSAAddOn});
+      }
+    }
+
+    if (state.group === "IIIb" && state.answers.candidaConfirm === "yes") {
+      const candida = model.commonPostRoute.invasiveCandida;
+      if (state.answers.candidaState === "stable") cards.push({title:"Тип IV — антифунгальная терапия",items:["Флуконазол"]});
+      else if (state.answers.candidaState === "severe") cards.push({title:"Тип IV — антифунгальная терапия",items:["Микафунгин"]});
+      else notes.push("Критерии типа IV подтверждены, но состояние для выбора между флуконазолом и микафунгином не указано.");
+      if (candida.status === "requires_clinical_review") notes.push("Назначение антифунгальной терапии требует клинической оценки.");
+    } else if (state.group === "IIIb" && state.answers.candidaConfirm === "uncertain") {
+      notes.push("Риск инвазивного кандидоза не установлен; тип IV автоматически не присваивается.");
+    }
+
+    return {cards,notes};
+  }
+
+  function renderResult() {
+    const route = model.routes[state.localization];
+    const group = state.group;
+    const result = getOptions();
+    const groupLabel = group === "I" ? "I" : group === "II" ? "II" : group;
+    const path = route.title + " → " + (state.setting === "community" ? "внебольничная" : "нозокомиальная") + " инфекция → тип " + groupLabel;
+    let body = '<div class="scheme"><p class="line-label">Пройденный маршрут</p><p>' + esc(path) + "</p></div>";
+    if (!result.cards.length) {
+      body += '<div class="alert alert-danger">Для выбранного сочетания условий нет готового варианта в отфильтрованном наборе. Не подбирайте препарат автоматически.</div>';
+    }
+    result.cards.forEach((card) => {
+      body += '<div class="scheme"><h3>' + esc(card.title) + '</h3><ul>';
+      card.items.forEach((item) => { body += "<li>" + esc(item) + "</li>"; });
+      body += "</ul></div>";
+    });
+    result.notes.forEach((note) => {
+      body += '<div class="alert">' + esc(note) + "</div>";
+    });
+    body += '<div class="alert">Дозировки в этой версии не показываются: дозировочная база ещё не прошла отдельную сверку. Это список вариантов эмпирической терапии, а не готовое назначение.</div>';
+    body += '<p class="hint">Источник маршрута: ' + esc(route.source) + ". Локальный фильтр: приказ МОКМЦ № 575, стр. " +
+      esc(model.source.mokmcPages[state.localization]) + ".</p>";
+    panel("Результат", "Проверьте соответствие клинической ситуации выбранной ветви и локальным ограничениям.", body,
+      button("Назад","back") + button("Начать заново","home",null,true),
+      stepNumber());
+  }
+
+  function render() {
+    if (!model) {
+      panel("Загрузка модели", "Загружаю дерево решений СКАТ-2025 и локальный фильтр МОКМЦ.", "", "");
+      return;
+    }
+    switch (state.screen) {
+      case "home": renderHome(); break;
+      case "setting": renderSetting(); break;
+      case "community": renderCommunity(); break;
+      case "nosocomial": renderNosocomial(); break;
+      case "manualGroup": renderManualGroup(); break;
+      case "local": renderLocal(); break;
+      case "candida": renderCandida(); break;
+      case "result": renderResult(); break;
+      default: renderHome();
+    }
+  }
+
+  function radioValue(name) {
+    const node = app.querySelector('input[name="' + name + '"]:checked');
+    return node ? node.value : "";
+  }
+
+  function checked(id) {
+    const node = document.getElementById(id);
+    return !!(node && node.checked);
+  }
+
+  function handleCommunityNext() {
+    const factors = model.stratification.community.factors;
+    const selected = [];
+    factors.forEach((x, i) => { if (checked("community-risk-" + i)) selected.push(x.value); });
+    const pneumo = checked("community-pneumo-risk");
+    const unknown = checked("community-unknown");
+    const reviewed = checked("community-reviewed");
+    if (!reviewed && !unknown) {
+      alert("Подтвердите, что все факторы проверены, либо отметьте неизвестный фактор.");
+      return;
+    }
+    state.answers.communityRisks = selected;
+    state.answers.pneumococcusRisk = pneumo;
+    if (unknown) {
+      state.manualReason = "Есть неизвестные факторы риска внебольничной инфекции.";
+      go("manualGroup");
+      return;
+    }
+    state.group = (selected.length || (state.localization === "LRT" && pneumo)) ? "II" : "I";
+    go("local");
+  }
+
+  function handleNosocomialNext() {
+    const prior = radioValue("prior-abt");
+    const icuRaw = document.getElementById("days-icu").value;
+    const wardRaw = document.getElementById("days-ward").value;
+    const carbr = model.stratification.nosocomial.carbRFactors;
+    const selected = [];
+    carbr.forEach((x, i) => { if (checked("carbr-" + i)) selected.push(x); });
+    const unknown = prior === "unknown" || checked("carbr-unknown") || icuRaw === "" || wardRaw === "";
+    const reviewed = checked("carbr-reviewed");
+    if (!prior || !reviewed) {
+      alert("Заполните сведения об АБТ и подтвердите оценку факторов Carb-R.");
+      return;
+    }
+    const icu = Number(icuRaw);
+    const ward = Number(wardRaw);
+    if (unknown || !Number.isFinite(icu) || !Number.isFinite(ward)) {
+      state.manualReason = "Часть критериев нозокомиальной стратификации неизвестна.";
+      go("manualGroup");
+      return;
+    }
+    if (icu === 5 || ward === 10) {
+      state.manualReason = "Ровно 5 дней в ОРИТ или 10 дней вне ОРИТ не классифицированы однозначно в СКАТ.";
+      go("manualGroup");
+      return;
+    }
+    if (prior === "yes" || selected.length || icu > 5 || ward > 10) state.group = "IIIb";
+    else if (prior === "no" && icu < 5 && ward < 10) state.group = "IIIa";
+    else {
+      state.manualReason = "Комбинация критериев не позволяет однозначно определить тип.";
+      go("manualGroup");
+      return;
+    }
+    state.answers.carbR = selected;
+    go("local");
+  }
+
+  function handleLocalNext() {
+    const a = state.answers;
+    if (state.localization === "SEP" && state.group === "I") {
+      a.focus = radioValue("sep-focus");
+      a.anaerobic = checked("sep-anaerobic");
+      if (!a.focus) { alert("Выберите предполагаемый первичный очаг или укажите, что он не определён."); return; }
+    }
+    if (state.localization === "SEP" && state.group === "II") {
+      a.urosepsis = radioValue("urosepsis");
+      a.shock = radioValue("shock");
+      if (!a.urosepsis || !a.shock) { alert("Ответьте на оба вопроса."); return; }
+    }
+    if (state.localization === "SEP" && state.group === "IIIa") {
+      a.sepUti = checked("sep-uti");
+      a.sepTige = checked("sep-tige");
+    }
+    if (state.localization === "UTI" && (state.group === "I" || state.group === "IIIa")) {
+      a.utiForm = radioValue("uti-form");
+      if (!a.utiForm) { alert("Выберите форму инфекции."); return; }
+    }
+    if (state.localization === "UTI" && state.group === "II") {
+      a.urosepsis = radioValue("urosepsis");
+      a.shock = radioValue("shock");
+      if (!a.urosepsis || !a.shock) { alert("Ответьте на оба вопроса."); return; }
+    }
+    if (state.localization === "SSTI" && (state.group === "I" || state.group === "II")) {
+      a.sstiForm = radioValue("ssti-form");
+      if (!a.sstiForm) { alert("Выберите клиническую форму."); return; }
+      if (state.group === "I") {
+        a.betaAllergy = radioValue("beta-allergy");
+        if (!a.betaAllergy) { alert("Укажите статус аллергии на бета-лактамы."); return; }
+      }
+    }
+    if (state.localization === "LRT" && (state.group === "I" || state.group === "II")) {
+      a.pneumoniaSeverity = radioValue("pneumonia-severity");
+      if (!a.pneumoniaSeverity) { alert("Выберите тяжесть течения."); return; }
+      if (state.group === "II") {
+        a.shock = radioValue("shock");
+        if (!a.shock) { alert("Укажите наличие септического шока."); return; }
+      }
+    }
+    if (state.localization === "LRT" && state.group === "IIIb") {
+      a.mrsa = radioValue("mrsa");
+      if (!a.mrsa) { alert("Укажите статус факторов риска MRSA."); return; }
+    }
+    if (state.localization === "IAI" && state.group === "IIIb") {
+      a.efaecium = radioValue("efaecium");
+      if (!a.efaecium) { alert("Укажите наличие риска Enterococcus faecium."); return; }
+    }
+    if (state.group === "IIIb") go("candida");
+    else go("result");
+  }
+
+  function handleCandidaNext() {
+    state.answers.candidaConfirm = radioValue("candida-confirm");
+    state.answers.candidaState = radioValue("candida-state");
+    if (!state.answers.candidaConfirm) {
+      alert("Укажите результат клинической оценки критериев IV типа.");
+      return;
+    }
+    if (state.answers.candidaConfirm === "yes" && !state.answers.candidaState) {
+      alert("Укажите клиническое состояние для выбора локально допустимого препарата.");
+      return;
+    }
+    go("result");
+  }
+
+  app.addEventListener("click", (event) => {
+    const target = event.target.closest("[data-action]");
+    if (!target) return;
+    const action = target.getAttribute("data-action");
+    const value = target.getAttribute("data-value");
+    if (action === "back") return back();
+    if (action === "home") return reset();
+    if (action === "localization") {
+      state.localization = value;
+      state.answers = {};
+      return go("setting");
+    }
+    if (action === "other-localization") {
+      panel("Маршрут не найден",
+        "В первой версии реализованы только пять локализаций из согласованного перечня.",
+        '<div class="alert">Не подбирайте антибиотик по аналогии с другой локализацией.</div>',
+        button("На главную","home",null,true), stepNumber());
+      return;
+    }
+    if (action === "setting") {
+      state.setting = value;
+      return go(value === "community" ? "community" : "nosocomial");
+    }
+    if (action === "community-next") return handleCommunityNext();
+    if (action === "nosocomial-next") return handleNosocomialNext();
+    if (action === "manual-group") {
+      state.group = value;
+      return go("local");
+    }
+    if (action === "local-next") return handleLocalNext();
+    if (action === "candida-next") return handleCandidaNext();
+  });
+
+  homeBtn.addEventListener("click", reset);
+
+  fetch(DATA_URL)
+    .then((response) => {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    })
+    .then((json) => {
+      model = json;
+      reset();
+    })
+    .catch((error) => {
+      app.innerHTML = '<div class="panel"><h2>Не удалось загрузить модель</h2><p class="hint">Проверьте доступность файла data/decision-tree-v1.json.</p><div class="alert alert-danger">' +
+        esc(error.message) + "</div></div>";
+    });
+})();
