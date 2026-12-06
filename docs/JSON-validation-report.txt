@@ -1,6 +1,6 @@
 ABX Navigator — автоматическая проверка маршрутов, модели и UI
 
-Последняя проверенная ревизия: 5b10b76953c551f7037ea9e1a18eb1727a2b3a1d
+Последняя проверенная ревизия: 7dce38d2b4dc9575b0284e3e49a52438a9b5a19a
 Дата: 2026-12-06
 
 {
@@ -12,11 +12,15 @@ ABX Navigator — автоматическая проверка маршруто
   "corrected_SEP_IIIa_cefoperazone_sulbactam": "PASS",
   "corrected_LRT_IIIa_cefotaxime_sulbactam": "PASS",
   "corrected_SSTI_IIIa_vancomycin_optional_addon": "PASS",
-  "SEP_I_anaerobic_metronidazole_is_rendered": "PASS",
+  "SEP_I_metronidazole_scope": "PASS — optional ± only with cephalosporin regimens",
   "nosocomial_CarbR_MRSA_Pseudomonas_to_IIIb": "PASS",
+  "MRSA_risk_reused_for_LRT_addon": "PASS — no duplicate question",
   "exact_24h_ABT_boundary": "PASS — treated as <=24h, not >24h",
   "exact_5d_ICU_and_10d_ward_boundaries": "MANUAL_REVIEW",
   "unknown_data_not_negative": "PASS",
+  "conditional_components_rendered_separately": "PASS",
+  "single_choice_auto_advance": "PASS",
+  "all_20_localization_type_combinations_callable": "PASS",
   "Candida_type_IV_local_filter": ["fluconazole", "micafungin"],
   "app_js_syntax": "PASS",
   "engine_loaded_before_app": "PASS",
@@ -27,9 +31,9 @@ ABX Navigator — автоматическая проверка маршруто
     "passed": 32,
     "failed": 0
   },
-  "GitHub_Actions_test_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47643562912",
+  "GitHub_Actions_test_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47644326035",
   "GitHub_Pages_build_and_deploy": "SUCCESS",
-  "GitHub_Pages_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47643562366",
+  "GitHub_Pages_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47644325143",
   "clinical_validation": "NOT_PERFORMED",
   "dose_validation": "NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
@@ -41,10 +45,12 @@ ABX Navigator — автоматическая проверка маршруто
 1. SEP IIIa: cefoperazone/sulbactam is present in both SKAT and the local category; restored.
 2. LRT IIIa: cefotaxime/sulbactam is present in both SKAT and the local category; restored.
 3. SSTI IIIa: vancomycin is a permitted optional ± component in both sources; restored as an add-on, not as a base regimen.
-4. SEP I: selecting anaerobic coverage now adds metronidazole to the displayed result, rather than only showing a note.
-5. Nosocomial classification: risk factors for Carb-R, MRSA and Pseudomonas are assessed; a confirmed factor assigns IIIb according to SKAT section 8. MRSA risk selected during stratification is reused for the LRT add-on; it is not asked twice.
-6. Exactly 24 hours of prior ABT does not exceed the >24-hour threshold; it is treated as <=24 hours. Exactly 5 ICU days or 10 non-ICU days still require manual classification unless another definite IIIb criterion exists.
+4. SEP I: metronidazole is rendered only as an optional ± component for cephalosporin regimens when anaerobic coverage is needed.
+5. SEP IIIa conditional fosfomycin and tigecycline, UTI II fosfomycin, IAI IIIb linezolid, and LRT IIIb linezolid are rendered as separate conditional add-ons, not flattened into base alternatives.
+6. Nosocomial classification: risk factors for Carb-R, MRSA and Pseudomonas are assessed; a confirmed factor assigns IIIb according to SKAT section 8. MRSA risk selected during stratification is reused for the LRT add-on; it is not asked twice.
+7. Exactly 24 hours of prior ABT does not exceed the >24-hour threshold; it is treated as <=24 hours. Exactly 5 ICU days or 10 non-ICU days still require manual classification unless another definite IIIb criterion exists.
+8. Single-choice branches with one independent question automatically advance; multi-question and checkbox branches retain an explicit continue action.
 
 ## Limitations
 
-Automated tests verify the implemented branching and model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Doses are intentionally hidden. The site has been built and deployed by GitHub Pages; a manual test on a physical phone has not yet been completed.
+Automated tests verify implemented branching and the model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Doses are intentionally hidden. Supporting calculators (sepsis/shock criteria, pneumonia severity scales), pregnancy/allergy screening and renal dose adjustment remain pending. The site has been built and deployed by GitHub Pages; a manual test on a physical phone has not yet been completed.
