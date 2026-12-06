@@ -1,6 +1,6 @@
 ABX Navigator — автоматическая проверка маршрутов, модели и UI
 
-Последняя проверенная ревизия: 7dce38d2b4dc9575b0284e3e49a52438a9b5a19a
+Последняя проверенная ревизия: ожидает завершения GitHub Actions после исправления двух пересечений IIIa.
 Дата: 2026-12-06
 
 {
@@ -9,9 +9,11 @@ ABX Navigator — автоматическая проверка маршруто
   "four_patient_types_per_localization": "PASS",
   "source_mapping": "PASS",
   "SKAT_routes_and_MOKMC_filter_policy": "PASS",
-  "corrected_SEP_IIIa_cefoperazone_sulbactam": "PASS",
-  "corrected_LRT_IIIa_cefotaxime_sulbactam": "PASS",
-  "corrected_SSTI_IIIa_vancomycin_optional_addon": "PASS",
+  "SEP_IIIa_cefoperazone_sulbactam": "RETAINED — present in SKAT and local SEP-IIIa category",
+  "LRT_IIIa_cefotaxime_sulbactam": "EXCLUDED — present in SKAT but absent from local LRT-IIIa category",
+  "SSTI_IIIa_vancomycin": "EXCLUDED — present in local SSTI-IIIa category but absent from SKAT SSTI-IIIa branch",
+  "SSTI_IIIa_linezolid": "RETAINED as optional ± component",
+  "SSTI_IIIa_tigecycline": "RETAINED as a separate SKAT option",
   "SEP_I_metronidazole_scope": "PASS — optional ± only with cephalosporin regimens",
   "nosocomial_CarbR_MRSA_Pseudomonas_to_IIIb": "PASS",
   "MRSA_risk_reused_for_LRT_addon": "PASS — no duplicate question",
@@ -28,24 +30,22 @@ ABX Navigator — автоматическая проверка маршруто
   "automated_tests": {
     "runner": "node --test tests/*.test.js",
     "node": "22",
-    "passed": 32,
-    "failed": 0
+    "expected_passed": 32,
+    "expected_failed": 0,
+    "latest_run": "PENDING"
   },
-  "GitHub_Actions_test_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47644326035",
-  "GitHub_Pages_build_and_deploy": "SUCCESS",
-  "GitHub_Pages_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47644325143",
   "clinical_validation": "NOT_PERFORMED",
   "dose_validation": "NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
-  "result": "PASS_AUTOMATED_TESTS_ONLY — NOT CLINICALLY VALIDATED"
+  "result": "SOURCE_INTERSECTION_CORRECTED — AUTOMATED TEST RUN PENDING"
 }
 
-## Corrections found during direct source comparison
+## Corrections confirmed by direct comparison with source pages
 
-1. SEP IIIa: cefoperazone/sulbactam is present in both SKAT and the local category; restored.
-2. LRT IIIa: cefotaxime/sulbactam is present in both SKAT and the local category; restored.
-3. SSTI IIIa: vancomycin is a permitted optional ± component in both sources; restored as an add-on, not as a base regimen.
-4. SEP I: metronidazole is rendered only as an optional ± component for cephalosporin regimens when anaerobic coverage is needed.
+1. SEP IIIa: cefoperazone/sulbactam is present in both SKAT and the local SEP-IIIa category; retain.
+2. LRT IIIa: cefotaxime/sulbactam is in SKAT but absent from local LRT-IIIa category; exclude. First line retains cefepime/sulbactam and ertapenem; second line retains carbapenems group 2.
+3. SSTI IIIa: vancomycin is in the local category but absent from the SKAT IIIa branch; exclude. Cefoperazone/sulbactam is also local-only and excluded. Retain linezolid as optional ± component and tigecycline as a separate SKAT option.
+4. SEP I: metronidazole is an optional ± component only for cephalosporin regimens when anaerobic coverage is needed.
 5. SEP IIIa conditional fosfomycin and tigecycline, UTI II fosfomycin, IAI IIIb linezolid, and LRT IIIb linezolid are rendered as separate conditional add-ons, not flattened into base alternatives.
 6. Nosocomial classification: risk factors for Carb-R, MRSA and Pseudomonas are assessed; a confirmed factor assigns IIIb according to SKAT section 8. MRSA risk selected during stratification is reused for the LRT add-on; it is not asked twice.
 7. Exactly 24 hours of prior ABT does not exceed the >24-hour threshold; it is treated as <=24 hours. Exactly 5 ICU days or 10 non-ICU days still require manual classification unless another definite IIIb criterion exists.
