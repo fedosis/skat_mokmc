@@ -188,3 +188,38 @@ test('renal calculation refuses unstable creatinine and stays on the calculation
   assert.match(ui.app.innerHTML,/Пересчёт доз по клиренсу креатинина/);
   assert.doesNotMatch(ui.app.innerHTML,/КК Cockcroft–Gault:/);
 });
+
+
+test('conditional metronidazole is attached only to a selected cephalosporin regimen', async () => {
+  const ui = await createApp();
+  ui.click('localization','SEP');
+  ui.click('setting','community');
+  ui.check('community-reviewed');
+  ui.click('community-next');
+  ui.radio('sep-focus','resp_uro_abd');
+  ui.check('sep-anaerobic');
+  ui.click('local-next');
+  ui.click('select-scheme','0|0');
+  assert.match(ui.app.innerHTML,/Выбранная схема и дозы/);
+  assert.match(ui.app.innerHTML,/Цефотаксим/);
+  assert.match(ui.app.innerHTML,/Условные дополнения по СКАТ/);
+  assert.match(ui.app.innerHTML,/data-scheme-addon="addon_2_0"/);
+  ui.checkAttribute('data-scheme-addon','addon_2_0');
+  assert.match(ui.app.innerHTML,/Метронидазол/);
+  assert.match(ui.app.innerHTML,/500 мг 3–4 раза в сутки с интервалом 6–8 часов/);
+});
+
+test('conditional metronidazole is not offered with a non-cephalosporin alternative', async () => {
+  const ui = await createApp();
+  ui.click('localization','SEP');
+  ui.click('setting','community');
+  ui.check('community-reviewed');
+  ui.click('community-next');
+  ui.radio('sep-focus','resp_uro_abd');
+  ui.check('sep-anaerobic');
+  ui.click('local-next');
+  ui.click('select-scheme','1|2');
+  assert.match(ui.app.innerHTML,/Левофлоксацин/);
+  assert.doesNotMatch(ui.app.innerHTML,/data-scheme-addon=/);
+  assert.match(ui.app.innerHTML,/не применяется к выбранной альтернативе/);
+});
