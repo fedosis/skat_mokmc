@@ -204,17 +204,18 @@
     return window.LocalDoseEngine.resolveScheme(state.selectedScheme.item);
   }
 
-  function renderDrugDose(component, drugId) {
+  function renderDrugDose(component, drugId, embedded) {
     const entry = window.LocalDoseEngine.getDrug(localDoseData, drugId);
     const adjustment = state.renalAdjustments && state.renalAdjustments[component.key];
+    const open = embedded ? '<div class="field-group">' : '<div class="scheme">';
     if (!entry) {
       const label = component.label || component.name || component.id || drugId;
       const note = localDoseData.notListed && localDoseData.notListed[label];
-      return '<div class="scheme"><h3>' + esc(label) + '</h3><div class="alert">' +
-        esc(note || "Для этого компонента в приложении № 4 не найдена однозначная стандартная дозировка. Не подставлять дозу по аналогии.") +
+      return open + (embedded ? '<p class="line-label">' + esc(label) + '</p>' : '<h3>' + esc(label) + '</h3>') +
+        '<div class="alert">' + esc(note || "Для этого компонента в приложении № 4 не найдена однозначная стандартная дозировка. Не подставлять дозу по аналогии.") +
         '</div></div>';
     }
-    let html = '<div class="scheme"><h3>' + esc(entry.name) + '</h3>' +
+    let html = open + (embedded ? '<p class="line-label">' + esc(entry.name) + '</p>' : '<h3>' + esc(entry.name) + '</h3>') +
       '<p class="line-label">Стандартная доза по локальному приказу</p><p>' + esc(entry.dose) + '</p>' +
       '<p class="hint">Приложение № 4 приказа МОКМЦ № 575, стр. ' + entry.page + '.</p>';
     if (entry.note) html += '<div class="alert">' + esc(entry.note) + '</div>';
@@ -242,6 +243,15 @@
     }
     html += '</div>';
     return html;
+  }
+
+  function renderCombinationDose(component) {
+    let html = '<div class="scheme"><h3>' + esc(component.label) + '</h3>' +
+      '<p class="hint">Единая комбинированная схема. Дозы компонентов приведены внутри одной схемы; ингибитор не выбирается как самостоятельный антибиотик.</p>';
+    component.parts.forEach((id,index) => {
+      html += renderDrugDose({key:component.key + "_" + index},id,true);
+    });
+    return html + '</div>';
   }
 
   function renderScheme() {
@@ -272,6 +282,8 @@
         });
         body += '</select></div>';
         if (value) body += renderDrugDose(component,value);
+      } else if (component.type === "combination") {
+        body += renderCombinationDose(component);
       } else if (component.type === "drug") {
         if (component.optional) {
           const checked = !!selected.optional[component.key];
@@ -363,6 +375,11 @@
     definition.components.forEach(component => {
       if (component.type === "unresolved") {
         if (!component.optional) active.push({component,id:null});
+        return;
+      }
+      if (component.type === "combination") {
+        if (component.optional && !selected.optional[component.key]) return;
+        component.parts.forEach((id,index) => active.push({component:{key:component.key + "_" + index},id}));
         return;
       }
       if (component.type === "drug") {
@@ -628,6 +645,11 @@
         }))
       );
       state.selectedScheme = {cardTitle:card.title,item,kind:card.kind||"base",choices:{},optional:{},confirmations:{},regimens:{},addOns,addOnsSelected:{}};
+      window.LocalDoseEngine.resolveScheme(item).components.forEach(component => {
+        if (component.type === "choice" && component.defaultValue) {
+          state.selectedScheme.choices[component.key] = component.defaultValue;
+        }
+      });
       state.renalCrcl = null;
       state.renalAdjustments = null;
       state.renalError = "";
