@@ -106,7 +106,7 @@
   function renderCommunity() {
     let body = '<p><strong>Отметьте все факторы, которые присутствуют.</strong></p><div class="choices">';
     model.stratification.community.factors.forEach((x, i) => {
-      body += checkbox("community-risk-" + i, x.label);
+      body += checkbox("community-risk-" + i, x.label, x.sourceNote);
     });
     if (state.localization === "LRT") {
       body += checkbox("community-pneumo-risk",
