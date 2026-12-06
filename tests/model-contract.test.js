@@ -83,8 +83,11 @@ test('app JavaScript parses and HTML loads the engine before the UI',()=>{
  const appSource=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
  assert.doesNotThrow(()=>new Function(appSource));
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
- assert.ok(html.indexOf('engine.js') < html.indexOf('app.js'));
+ assert.ok(html.indexOf('engine.js') < html.indexOf('renal-engine.js'));
+ assert.ok(html.indexOf('renal-engine.js') < html.indexOf('app.js'));
  assert.match(appSource,/window\.ABXEngine\.getRecommendations/);
+ assert.match(appSource,/window\.RenalDoseEngine\.calculateCockcroftGault/);
+ assert.doesNotThrow(()=>new Function(fs.readFileSync(path.join(__dirname,'..','renal-engine.js'),'utf8')));
 });
 
 
