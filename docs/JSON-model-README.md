@@ -64,8 +64,8 @@
 - `tests/model-contract.test.js` — структура модели, пересечения СКАТ × МОКМЦ, исключения и синтаксис UI.
 - `tests/app-smoke.test.js` — DOM-harness проверка начального экрана и полных пользовательских путей.
 - `node --test tests/*.test.js`: 60 passed, 0 failed.
-- GitHub Actions: https://github.com/fedosis/skat_mokmc/actions/runs/47710342654
-- GitHub Pages deployment: https://github.com/fedosis/skat_mokmc/actions/runs/47710342098
+- GitHub Actions: https://github.com/fedosis/skat_mokmc/actions/runs/47710457004
+- GitHub Pages deployment: https://github.com/fedosis/skat_mokmc/actions/runs/47710456602
 
 Клиническая валидация всех маршрутов и дозировочных правил, калькуляторы тяжести пневмонии и критерии сепсиса/шока остаются отдельными этапами.
 
