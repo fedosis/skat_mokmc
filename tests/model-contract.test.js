@@ -1,0 +1,72 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const model=require('../data/decision-tree-v1.json');
+const Engine=require('../engine.js');
+const locations=['SEP','IAI','UTI','SSTI','LRT'];
+const groups=['I','II','IIIa','IIIb'];
+
+test('model contains all five localizations and four patient types',()=>{
+ assert.deepEqual(Object.keys(model.routes),locations);
+ for(const loc of locations) for(const group of groups) assert.ok(model.routes[loc][group],loc+'.'+group);
+});
+
+test('SKAT is route authority; MOKMC order is only the drug filter',()=>{
+ assert.match(model.source.routeAuthority,/СКАТ/);
+ assert.match(model.source.filterAuthority,/МОКМЦ/);
+ assert.equal(model.filterPolicy.operation,'intersection_by_drug_component');
+ assert.equal(model.filterPolicy.preserveSkatRoutesAndCriteria,true);
+ assert.equal(model.filterPolicy.preserveSkatCombinationOperators,true);
+ assert.equal(model.doseDataStatus.readyToPrescribe,false);
+});
+
+test('SEP-IIIa retains cefoperazone/sulbactam from the source intersection',()=>{
+ assert.ok(model.routes.SEP.IIIa.base.includes('Цефоперазон/сульбактам'));
+ assert.ok(!model.routes.SEP.IIIa.localOnlyExcluded.includes('Цефоперазон/сульбактам'));
+});
+
+test('LRT-IIIa retains cefotaxime/sulbactam from the source intersection',()=>{
+ assert.ok(model.routes.LRT.IIIa.firstLine.includes('Цефотаксим/сульбактам'));
+ assert.ok(!model.routes.LRT.IIIa.excluded.includes('Цефотаксим/сульбактам'));
+});
+
+test('SSTI-IIIa keeps vancomycin as an optional ± add-on',()=>{
+ assert.deepEqual(model.routes.SSTI.IIIa.baseOptions,['Цефепим/сульбактам','Имипенем','Меропенем']);
+ assert.equal(model.routes.SSTI.IIIa.operator,'±');
+ assert.ok(model.routes.SSTI.IIIa.optionalAddOns.includes('Ванкомицин'));
+ assert.ok(!model.routes.SSTI.IIIa.localOnlyExcluded.includes('Ванкомицин'));
+});
+
+test('SEP-I anaerobic coverage is an actual conditional component',()=>{
+ assert.ok(model.routes.SEP.I.conditionalComponents.some(x=>x.component==='Метронидазол'&&x.operator==='±'));
+ const result=Engine.getRecommendations(model,'SEP','I',{focus:'skin',anaerobic:true});
+ assert.ok(result.cards.some(x=>x.items.includes('Метронидазол')));
+});
+
+test('community thresholds and nosocomial risk domains are explicit',()=>{
+ assert.match(model.stratification.community.factors[0].label,/более 1 суток/);
+ assert.match(model.stratification.community.factors[1].label,/более 2 дней/);
+ const policy=model.stratification.nosocomial.classificationPolicy;
+ assert.ok(policy.definiteIIIbCriteria.some(x=>/MRSA/.test(x)));
+ assert.ok(policy.definiteIIIbCriteria.some(x=>/Pseudomonas/.test(x)));
+ assert.ok(!model.stratification.nosocomial.unresolvedBoundaries.some(x=>/24 часа/.test(x)));
+});
+
+test('confirmed MRSA and Pseudomonas risk each classify as IIIb',()=>{
+ const base={priorABT:'no',daysICU:0,daysWard:3,reviewed:true};
+ assert.equal(Engine.classifyNosocomial({...base,mrsa:['MRSA carriage']}).group,'IIIb');
+ assert.equal(Engine.classifyNosocomial({...base,pseudomonas:['ventilation']}).group,'IIIb');
+});
+
+test('local-only and SKAT-only exclusions stay excluded',()=>{
+ assert.ok(model.routes.SEP.II.localOnlyExcluded.includes('Цефтриаксон/сульбактам'));
+ assert.ok(!model.routes.SEP.II.firstLine.includes('Цефтриаксон/сульбактам'));
+ assert.ok(model.routes.IAI.II.excluded.includes('Пиперациллин/тазобактам'));
+ assert.ok(model.routes.LRT.IIIb.localOnlyExcluded.includes('Ванкомицин'));
+ assert.deepEqual(model.routes.LRT.IIIb.MRSAAddOn,['Линезолид']);
+ assert.ok(!model.routes.LRT.IIIb.regimens.some(x=>/Метронидазол/.test(x)));
+ assert.ok(model.routes.SSTI.I.localOnlyExcluded.some(x=>/Ванкомицин/.test(x)));
+});
+
+test('Candida type IV retains only locally allowed agents',()=>{
+ assert.deepEqual(model.commonPostRoute.invasiveCandida.retainedOptions,['Флуконазол','Микафунгин']);
+});
