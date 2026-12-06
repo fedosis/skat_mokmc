@@ -246,6 +246,11 @@
       body += '<div class="choice"><span>' + esc(x) + "</span></div>";
     });
     body += "</div>";
+    if (candida.additionalRiskFactors && candida.additionalRiskFactors.length) {
+      body += "<p><strong>Факторы, учитываемые при подсчёте двух и более:</strong></p><ul>";
+      candida.additionalRiskFactors.forEach((x) => { body += "<li>" + esc(x) + "</li>"; });
+      body += "</ul>";
+    }
     body += radioGroup("candida-confirm","После клинической оценки критерии IV типа выполнены?",[
       {value:"yes",label:"Да"},
       {value:"no",label:"Нет"},
