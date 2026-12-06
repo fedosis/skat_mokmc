@@ -1,4 +1,4 @@
-ABX Navigator — структурная проверка JSON
+ABX Navigator — структурная проверка JSON и UI
 
 {
   "json_parse": "PASS",
@@ -6,17 +6,20 @@ ABX Navigator — структурная проверка JSON
   "groups_I_II_IIIa_IIIb_present_for_each": "PASS",
   "source_mapping": "PASS",
   "component_intersection_policy_present": "PASS",
+  "type_IV_retained_agents": ["fluconazole", "micafungin"],
   "polymyxin_normalized_to_B": "PASS",
   "type_II_UTI_excludes_local_only_ceftriaxone_sulbactam": "PASS",
   "type_IIIa_SEP_excludes_local_only_cefoperazone_sulbactam": "PASS",
   "type_IIIb_LRT_retains_linezolid_only_for_MRSA_addon": "PASS",
-  "type_IV_retained_agents": ["fluconazole", "micafungin"],
+  "app_js_syntax": "PASS",
+  "app_js_loads_decision_tree_json": "PASS",
+  "index_metadata": "UPDATED",
   "clinical_validation": "NOT_PERFORMED",
   "dose_validation": "NOT_PERFORMED",
   "boundary_cases": "MANUAL_REVIEW_REQUIRED",
-  "app_js_compatibility": "NOT_UPDATED — app.js still contains previous hardcoded local routes and does not consume the updated JSON",
+  "browser_end_to_end": "NOT_PERFORMED",
   "public_release_permission": "CONFIRMED_BY_USER",
   "result": "PASS_STRUCTURAL_ONLY"
 }
 
-Проверка подтверждает синтаксис JSON и наличие пяти локализаций/четырёх типов пациента. Она не подтверждает клиническую корректность схем и доз. До адаптации app.js интерфейс продолжает использовать прежнюю жёстко заданную маршрутизацию.
+Проверка подтверждает синтаксис JSON, наличие пяти локализаций и четырёх типов пациента, а также синтаксис JS. Браузерный end-to-end тест, клиническая проверка схем и доз не выполнены.
