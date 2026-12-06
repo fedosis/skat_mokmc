@@ -315,7 +315,7 @@
       const group = route[g];
       if (g === "IIIb") {
         cards.push({title:"Комбинированная терапия",items:group.regimens});
-        if (state.answers.efaecium === "yes") cards.push({title:"При риске Enterococcus faecium",items:["Линезолид"]});
+        if (state.answers.efaecium === "yes") cards.push({title:"При риске Enterococcus faecium",items:model.globalAugmentations.EnterococcusFaecium.retained});
         if (state.answers.efaecium === "unknown") notes.push("Риск Enterococcus faecium не установлен; линезолид автоматически не добавляется.");
       } else {
         cards.push({title:"Варианты по СКАТ после локального фильтра",items:group.options});
@@ -394,8 +394,8 @@
 
     if (state.group === "IIIb" && state.answers.candidaConfirm === "yes") {
       const candida = model.commonPostRoute.invasiveCandida;
-      if (state.answers.candidaState === "stable") cards.push({title:"Тип IV — антифунгальная терапия",items:["Флуконазол"]});
-      else if (state.answers.candidaState === "severe") cards.push({title:"Тип IV — антифунгальная терапия",items:["Микафунгин"]});
+      if (state.answers.candidaState === "stable") cards.push({title:"Тип IV — антифунгальная терапия",items:[candida.retainedOptions[0]]});
+      else if (state.answers.candidaState === "severe") cards.push({title:"Тип IV — антифунгальная терапия",items:[candida.retainedOptions[1]]});
       else notes.push("Критерии типа IV подтверждены, но состояние для выбора между флуконазолом и микафунгином не указано.");
       if (candida.status === "requires_clinical_review") notes.push("Назначение антифунгальной терапии требует клинической оценки.");
     } else if (state.group === "IIIb" && state.answers.candidaConfirm === "uncertain") {
