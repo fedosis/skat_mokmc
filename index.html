@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f7f8">
-  <meta name="description" content="Пошаговый калькулятор эмпирической антимикробной терапии у взрослых пациентов по предоставленному локальному алгоритму.">
+  <meta name="description" content="Пошаговый калькулятор эмпирической антимикробной терапии у взрослых по СКАТ-2025 с фильтром локального приказа МОКМЦ № 575.">
   <meta property="og:title" content="Выбор эмпирической АМТ">
   <meta property="og:description" content="Пошаговый калькулятор выбора схем эмпирической антимикробной терапии у взрослых.">
-  <title>Выбор эмпирической АМТ</title>
+  <title>Выбор эмпирической АМТ — СКАТ-2025</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <span class="brand">Клинический калькулятор</span>
+      <span class="brand">СКАТ-2025 × МОКМЦ</span>
       <button class="button button-quiet" id="homeBtn" type="button">На главную</button>
     </div>
   </header>
@@ -21,10 +21,10 @@
     <section class="intro" aria-labelledby="pageTitle">
       <p class="eyebrow">ВЗРОСЛЫЕ ПАЦИЕНТЫ</p>
       <h1 id="pageTitle">Выбор эмпирической АМТ</h1>
-      <p class="intro-copy">Последовательно ответьте на вопросы. Неизвестные данные не считаются отрицательными.</p>
+      <p class="intro-copy">Последовательно пройдите маршрут СКАТ-2025. Локальный приказ МОКМЦ ограничивает конечный перечень антибиотиков. Неизвестные данные не считаются отрицательными.</p>
     </section>
     <section id="app" aria-live="polite" aria-atomic="true"></section>
-    <p class="disclaimer">Инструмент служит поддержкой клинического решения, не является диагнозом или автоматическим назначением. Схемы и дозы требуют проверки по локальному протоколу и инструкции выбранной лекарственной формы.</p>
+    <p class="disclaimer">Инструмент поддерживает клиническое решение, но не заменяет его. Дозировки в текущей версии не показываются: дозировочная база требует отдельной проверки.</p>
   </main>
   <script src="app.js" defer></script>
 </body>
