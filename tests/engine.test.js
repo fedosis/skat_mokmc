@@ -118,6 +118,9 @@ test('SSTI-IIIa separates base drugs from all SKAT/local optional add-ons', () =
 test('LRT-I and II select severity branches; septic shock is conditional', () => {
   assert.ok(items(Engine.getRecommendations(model,'LRT','I',{pneumoniaSeverity:'nonsevere'})).includes('Цефтриаксон'));
   assert.ok(items(Engine.getRecommendations(model,'LRT','I',{pneumoniaSeverity:'severe'})).includes('Цефтриаксон + макролид'));
+  const nonsevereII=Engine.getRecommendations(model,'LRT','II',{pneumoniaSeverity:'nonsevere',shock:'no'});
+  assert.ok(items(nonsevereII).includes('Цефтриаксон 4 г/сут'));
+  assert.ok(!items(nonsevereII).some(x=>x.startsWith('Цефтриаксон')&&x.includes('±')));
   let result=Engine.getRecommendations(model,'LRT','II',{pneumoniaSeverity:'severe',shock:'no'});
   assert.ok(items(result).includes('Цефтаролин + макролид'));
   assert.ok(!items(result).includes('Карбапенемы 2-й группы'));
