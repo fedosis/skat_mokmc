@@ -99,5 +99,5 @@ test('renal dose model covers 36 drugs and preserves agreed automation classes',
  assert.equal(typeof Renal.calculateCockcroftGault,'function');
  assert.equal(typeof Renal.calculateDose,'function');
  assert.ok(renalData.globalRules.some(x=>x.includes('нестабильный креатинин')));
- assert.ok(renalData.globalRules.some(x=>x.includes('ЗПТ')));
+ assert.ok(renalData.globalRules.some(x=>x.includes('заместительная почечная терапия')));
 });
