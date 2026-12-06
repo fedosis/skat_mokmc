@@ -138,7 +138,8 @@
       } else if (group === "IIIa") {
         if (r.baseOptions) {
           addCard(cards, "Основные варианты", r.baseOptions);
-          addCard(cards, "Возможные дополнения (± к базовой схеме)", r.optionalAddOns, "conditional");
+          addCard(cards, "Дополнение ± к базовой схеме", r.optionalAddOns, "conditional");
+          addCard(cards, "Отдельный вариант по СКАТ", r.standaloneOptions);
         } else addCard(cards, "Варианты", r.options);
       } else addCard(cards, "Комбинированная терапия", r.regimens);
     }
