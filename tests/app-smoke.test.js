@@ -203,8 +203,8 @@ test('conditional metronidazole is attached only to a selected cephalosporin reg
   assert.match(ui.app.innerHTML,/Выбранная схема и дозы/);
   assert.match(ui.app.innerHTML,/Цефотаксим/);
   assert.match(ui.app.innerHTML,/Условные дополнения по СКАТ/);
-  assert.match(ui.app.innerHTML,/data-scheme-addon="addon_2_0"/);
-  ui.checkAttribute('data-scheme-addon','addon_2_0');
+  assert.match(ui.app.innerHTML,/data-scheme-addon="addon_0_0"/);
+  ui.checkAttribute('data-scheme-addon','addon_0_0');
   assert.match(ui.app.innerHTML,/Метронидазол/);
   assert.match(ui.app.innerHTML,/500 мг 3–4 раза в сутки с интервалом 6–8 часов/);
 });
