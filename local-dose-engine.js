@@ -86,7 +86,7 @@
         const name = part;
         return unresolved(key,name,"В приложении № 4 нет однозначной стандартной дозировки для этого наименования.",optional);
       }
-      return drug(alias,key,optional);
+      return drug(alias,alias,optional);
     }
     return unresolved(key,part,"Не удалось однозначно сопоставить компонент с отдельной строкой приложения № 4. Дозу не выводить.",optional);
   }
