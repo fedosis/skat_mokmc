@@ -42,7 +42,13 @@ async function createApp() {
     handlers['app:click']({ target: { closest: () => target } });
   };
   const check = (id, value = true) => { document.getElementById(id).checked = value; };
-  const radio = (name, value) => radios.set(name, { value });
+  const radio = (name, value, auto = false) => {
+    radios.set(name, { value });
+    if (auto && handlers['app:change']) {
+      const input = { name, value, getAttribute: attr => attr === 'data-auto' ? 'true' : null };
+      handlers['app:change']({ target: input });
+    }
+  };
   const number = (id, value) => { document.getElementById(id).value = String(value); };
   return { app, click, check, radio, number, alerts };
 }
@@ -62,8 +68,7 @@ test('complete community UTI path reaches nitrofuran-only cystitis branch', asyn
   ui.check('community-reviewed');
   ui.click('community-next');
   assert.match(ui.app.innerHTML,/Уточнение локализационной ветви/);
-  ui.radio('uti-form','cystitis');
-  ui.click('local-next');
+  ui.radio('uti-form','cystitis',true);
   assert.match(ui.app.innerHTML,/Нитрофуран/);
   assert.doesNotMatch(ui.app.innerHTML,/Цефотаксим/);
 });
@@ -91,8 +96,7 @@ test('nosocomial MRSA risk selected during stratification is reused for LRT add-
   ui.check('mrsa-risk-0');
   ui.check('hospital-reviewed');
   ui.click('nosocomial-next');
-  assert.match(ui.app.innerHTML,/Отмеченные факторы риска MRSA/);
-  ui.click('local-next');
+  assert.match(ui.app.innerHTML,/Дополнительная оценка инвазивного кандидоза/);
   ui.radio('candida-confirm','no');
   ui.click('candida-next');
   assert.match(ui.app.innerHTML,/Линезолид/);
