@@ -43,7 +43,7 @@ test('SEP-I displays focus-dependent options and the selected anaerobic add-on',
   result=Engine.getRecommendations(model,'SEP','I',{focus:'resp_uro_abd',anaerobic:true});
   assert.ok(items(result).includes('Цефотаксим'));
   assert.ok(items(result).includes('Метронидазол'));
-  assert.ok(card(result,'Условное дополнение при необходимости анаэробного покрытия'));
+  assert.ok(card(result,'Метронидазол ± к цефалоспориновым вариантам'));
 });
 
 test('SEP-II conditional fosfomycin and septic-shock second line are independent', () => {
@@ -87,10 +87,10 @@ test('UTI I and IIIa distinguish cystitis/urethritis from other infections', () 
 
 test('UTI-II conditional fosfomycin and carbapenems require their respective indications', () => {
   let result=Engine.getRecommendations(model,'UTI','II',{urosepsis:'no',shock:'no'});
-  assert.ok(!items(result).includes('Фосфомицин — только при уросепсисе'));
+  assert.ok(!items(result).includes('Фосфомицин'));
   assert.ok(!items(result).includes('Имипенем'));
   result=Engine.getRecommendations(model,'UTI','II',{urosepsis:'yes',shock:'yes'});
-  assert.ok(items(result).includes('Фосфомицин — только при уросепсисе'));
+  assert.ok(card(result,'Дополнение при уросепсисе').items.includes('Фосфомицин'));
   assert.ok(items(result).includes('Имипенем'));
 });
 
