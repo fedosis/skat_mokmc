@@ -173,7 +173,8 @@ test('sulbactam and clavulanate combinations are resolved as one drug',()=>{
   ['Цефотаксим + сульбактам','cefotaxime_sulbactam'],
   ['Цефепим + сульбактам','cefepime_sulbactam'],
   ['Ампициллин + сульбактам','ampicillin_sulbactam'],
-  ['Амоксициллин + клавулановая кислота','amoxicillin_clavulanate']
+  ['Амоксициллин + клавулановая кислота','amoxicillin_clavulanate'],
+  ['Амоксициллин + клавулоновой кислотой','amoxicillin_clavulanate']
  ];
  for(const [text,id] of cases){
   const result=LocalDose.resolveScheme(text);
@@ -204,5 +205,7 @@ test('non-fixed ceftriaxone plus sulbactam remains one combined regimen with com
  assert.deepEqual(result.components[0].parts,['ceftriaxone','sulbactam']);
  const standalone=LocalDose.resolveScheme('Сульбактам');
  assert.equal(standalone.components[0].type,'unresolved');
+ const clavulanate=LocalDose.resolveScheme('Клавулоновая кислота');
+ assert.equal(clavulanate.components[0].type,'unresolved');
  assert.match(localDoseData.notListed['Сульбактам'],/1–4 г\/сутки/);
 });
