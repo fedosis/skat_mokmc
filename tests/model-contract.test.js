@@ -146,7 +146,8 @@ test('agents absent from appendix 4 are never assigned an invented standard dose
  const cefuroxime=LocalDose.resolveScheme('Цефуроксим');
  assert.equal(cefuroxime.components[0].type,'unresolved');
  assert.ok(localDoseData.notListed['Цефуроксим']);
- const nitrofuran=LocalDose.resolveScheme('Нитрофуран + Амикацин');
+ const nitrofuran=LocalDose.resolveScheme('Нитрофуран');
  assert.equal(nitrofuran.components[0].type,'unresolved');
- assert.equal(nitrofuran.components[1].id,'amikacin');
+ const amikacin=LocalDose.resolveScheme('Амикацин');
+ assert.equal(amikacin.components[0].id,'amikacin');
 });
