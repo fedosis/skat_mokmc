@@ -174,3 +174,16 @@ test('manual and blocked medicines never return a calculated dose',()=>{
   }
   assert.equal(dose('polymyxin_b',25).kind,'blocked');
 });
+
+
+test('fixed-base-regimen drugs require explicit confirmation or selection',()=>{
+  for(const id of ['amoxicillin_clavulanate_iv','daptomycin','clarithromycin','cefazolin','cefotaxime','ceftriaxone','ceftaroline','ceftazidime','ceftazidime_avibactam']){
+    assert.equal(dose(id,25).kind,'manual',id);
+  }
+  for(const id of ['levofloxacin','imipenem_cilastatin','meropenem','cefepime','ertapenem']){
+    assert.equal(dose(id,25).kind,'manual',id);
+  }
+  assert.equal(dose('aztreonam',25,{maintenanceDoseMg:1000}).kind,'manual');
+  assert.equal(dose('aztreonam',25,{maintenanceDoseMg:1000,intervalHours:8}).kind,'automatic');
+  assert.equal(dose('ertapenem',25).kind,'manual');
+});
