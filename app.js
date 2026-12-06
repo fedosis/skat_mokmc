@@ -496,19 +496,25 @@
     }
     const icu = Number(icuRaw);
     const ward = Number(wardRaw);
-    if (unknown || !Number.isFinite(icu) || !Number.isFinite(ward)) {
+    if (!Number.isFinite(icu) || !Number.isFinite(ward)) {
       state.manualReason = "Часть критериев нозокомиальной стратификации неизвестна.";
       go("manualGroup");
       return;
     }
-    if (icu === 5 || ward === 10) {
+    const definiteIIIb = prior === "yes" || selected.length > 0 || icu > 5 || ward > 10;
+    if (definiteIIIb) {
+      state.group = "IIIb";
+    } else if (unknown) {
+      state.manualReason = "Часть критериев нозокомиальной стратификации неизвестна.";
+      go("manualGroup");
+      return;
+    } else if (icu === 5 || ward === 10) {
       state.manualReason = "Ровно 5 дней в ОРИТ или 10 дней вне ОРИТ не классифицированы однозначно в СКАТ.";
       go("manualGroup");
       return;
-    }
-    if (prior === "yes" || selected.length || icu > 5 || ward > 10) state.group = "IIIb";
-    else if (prior === "no" && icu < 5 && ward < 10) state.group = "IIIa";
-    else {
+    } else if (prior === "no" && icu < 5 && ward < 10) {
+      state.group = "IIIa";
+    } else {
       state.manualReason = "Комбинация критериев не позволяет однозначно определить тип.";
       go("manualGroup");
       return;
