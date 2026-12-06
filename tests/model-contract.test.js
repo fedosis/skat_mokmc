@@ -26,16 +26,17 @@ test('SEP-IIIa retains cefoperazone/sulbactam from the source intersection',()=>
  assert.ok(!model.routes.SEP.IIIa.localOnlyExcluded.includes('Цефоперазон/сульбактам'));
 });
 
-test('LRT-IIIa retains cefotaxime/sulbactam from the source intersection',()=>{
- assert.ok(model.routes.LRT.IIIa.firstLine.includes('Цефотаксим/сульбактам'));
- assert.ok(!model.routes.LRT.IIIa.excluded.includes('Цефотаксим/сульбактам'));
+test('LRT-IIIa excludes cefotaxime/sulbactam because it is absent from local category IIIa',()=>{
+ assert.deepEqual(model.routes.LRT.IIIa.firstLine,['Цефепим/сульбактам','Эртапенем']);
+ assert.ok(model.routes.LRT.IIIa.excluded.includes('Цефотаксим/сульбактам'));
 });
 
-test('SSTI-IIIa keeps vancomycin as an optional ± add-on',()=>{
+test('SSTI-IIIa excludes local-only vancomycin; retains linezolid ± and standalone tigecycline',()=>{
  assert.deepEqual(model.routes.SSTI.IIIa.baseOptions,['Цефепим/сульбактам','Имипенем','Меропенем']);
  assert.equal(model.routes.SSTI.IIIa.operator,'±');
- assert.ok(model.routes.SSTI.IIIa.optionalAddOns.includes('Ванкомицин'));
- assert.ok(!model.routes.SSTI.IIIa.localOnlyExcluded.includes('Ванкомицин'));
+ assert.deepEqual(model.routes.SSTI.IIIa.optionalAddOns,['Линезолид']);
+ assert.deepEqual(model.routes.SSTI.IIIa.standaloneOptions,['Тигециклин']);
+ assert.ok(model.routes.SSTI.IIIa.localOnlyExcluded.includes('Ванкомицин'));
 });
 
 test('SEP-I anaerobic coverage is an actual conditional component',()=>{
