@@ -2,6 +2,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const model=require('../data/decision-tree-v1.json');
 const Engine=require('../engine.js');
+const fs=require('node:fs');
+const path=require('node:path');
 const locations=['SEP','IAI','UTI','SSTI','LRT'];
 const groups=['I','II','IIIa','IIIb'];
 
@@ -69,4 +71,12 @@ test('local-only and SKAT-only exclusions stay excluded',()=>{
 
 test('Candida type IV retains only locally allowed agents',()=>{
  assert.deepEqual(model.commonPostRoute.invasiveCandida.retainedOptions,['Флуконазол','Микафунгин']);
+});
+
+test('app JavaScript parses and HTML loads the engine before the UI',()=>{
+ const appSource=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+ assert.doesNotThrow(()=>new Function(appSource));
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert.ok(html.indexOf('engine.js') < html.indexOf('app.js'));
+ assert.match(appSource,/window\.ABXEngine\.getRecommendations/);
 });
