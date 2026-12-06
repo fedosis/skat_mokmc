@@ -20,7 +20,7 @@ async function createApp() {
     innerHTML: '',
     addEventListener(name, fn) { handlers['app:' + name] = fn; },
     querySelector(selector) {
-      const match = selector.match(/input\\[name="([^"]+)"\\]:checked/);
+      const match = selector.match(/input\[name="([^"]+)"\]:checked/);
       return match ? (radios.get(match[1]) || null) : null;
     }
   };
