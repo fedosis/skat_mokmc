@@ -1,6 +1,6 @@
 ABX Navigator — автоматическая проверка маршрутов, модели и UI
 
-Последняя проверенная ревизия: d8e2c072f924786124483a23e1f341428618ea99
+Последняя проверенная ревизия: 50c4249e12d2560b051a390e07c73c087e855891
 Дата: 2026-12-06
 
 {
@@ -31,15 +31,15 @@ ABX Navigator — автоматическая проверка маршруто
   "automated_tests": {
     "runner": "node --test tests/*.test.js",
     "node": "22",
-    "passed": 60,
+    "passed": 67,
     "failed": 0,
-    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47710457004"
+    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47715150051"
   },
-  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47710456602",
+  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47715148808",
   "clinical_validation": "NOT_PERFORMED",
   "dose_validation": "NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
-  "result": "60_AUTOMATED_TESTS_PASS — GITHUB_PAGES_DEPLOYED — CLINICAL_VALIDATION_PENDING"
+  "result": "67_AUTOMATED_TESTS_PASS — LOCAL_STANDARD_DOSES_INTEGRATED — GITHUB_PAGES_DEPLOYED — CLINICAL_VALIDATION_PENDING"
 }
 
 ## Corrections confirmed by direct comparison with source pages
@@ -55,14 +55,14 @@ ABX Navigator — автоматическая проверка маршруто
 
 ## Limitations
 
-Automated tests verify implemented branching and the model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Renal dose module is implemented for 36 medicines (21 automatic, 7 conditional, 7 manual/TDM, 1 blocked) and tested separately. Clinical validation of all route and dose rules remains outstanding. Supporting calculators (sepsis/shock criteria, pneumonia severity scales) and pregnancy/allergy screening remain pending. A manual test on a physical phone has not yet been completed. The site has been built and deployed by GitHub Pages; a manual test on a physical phone has not yet been completed.
+Automated tests verify implemented branching and the model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Standard dose database: 36 rows transcribed from local order 575, Appendix 4, pages 20–21. The result screen opens a selected-regimen dose screen; conditional SKAT add-ons are attached to the selected base regimen. Cockcroft–Gault recalculation returns to the same regimen and adjusts only exact supported base regimens. Clinical validation of all route and dose rules remains outstanding. Supporting calculators (sepsis/shock criteria, pneumonia severity scales) and pregnancy/allergy screening remain pending. A manual test of the final selected-regimen workflow on a physical phone has not yet been completed. The site has been built and deployed by GitHub Pages.
 
 
-## Renal dosing module
+## Local standard doses and selected-regimen workflow\n\n- `data/local-standard-doses-v1.json`: 36 dose rows from Appendix 4 of local order 575 (pages 20–21).\n- `local-dose-engine.js`: resolves SKAT regimen components, fixed combinations, generic class choices and conditional add-ons.\n- `docs/local-dose-integration-v1.md`: full table, source transcription caveats and UI behavior.\n- Manual/unsupported source entries are not assigned an inferred dose.\n- After Cockcroft–Gault, the UI returns to the same selected regimen and displays component-level correction results.\n\n## Renal dosing module
 
 - `data/renal-dosing-v1.json`: 36 source-derived medication entries and status classes.
 - `renal-engine.js`: Cockcroft–Gault, dose rules, regimen confirmation and safety guards.
 - `docs/renal-dose-logic-v1.md`: human-readable summary of supported dose tables, manual branches and unresolved conflicts.
 - Global guards: stable creatinine required; OPP/unstable creatinine and dialysis/ZPT block automatic calculation; clinician selects the mass used for Cockcroft–Gault.
-- Test suite: 60 passed, 0 failed (Node.js 22).
+- Test suite: 67 passed, 0 failed (Node.js 22).
 - Clinical validation of dose rules: NOT PERFORMED.
