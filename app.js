@@ -5,6 +5,7 @@
   const DATA_URL = "data/decision-tree-v1.json";
   let model = null;
   let renalData = null;
+  let localDoseData = null;
   let state = {};
   let history = [];
 
@@ -40,14 +41,16 @@
   function go(screen) { history.push(state.screen); state.screen = screen; render(); }
   function back() { if (!history.length) return reset(); state.screen = history.pop(); render(); }
   function renalDefaults() {
-    return {drugId:"",sex:"",age:"",weightKg:"",creatinine:"",creatinineUnit:"",stable:false,dialysis:false,maintenanceDoseMg:"",intervalHours:"",dailyTmpMg:"",regimen:"",regimenConfirmed:false,ratioConfirmed:false};
+    return {sex:"",age:"",weightKg:"",creatinine:"",creatinineUnit:"",stable:false,dialysis:false};
   }
   function reset() { history = []; state = {screen:"home", answers:{}, renalForm:renalDefaults()}; render(); }
   function stepNumber() {
     if (state.screen === "home") return "Локализация";
     if (["setting", "community", "nosocomial", "manualGroup"].includes(state.screen)) return "Стратификация";
     if (["local", "candida"].includes(state.screen)) return "Клинические уточнения";
-    if (state.screen === "result") return "Результат";
+    if (state.screen === "result") return "Выбор схемы";
+    if (state.screen === "scheme") return "Стандартные дозы";
+    if (state.screen === "renal") return "Коррекция по КК";
     return "";
   }
   function renderHome() {
@@ -171,144 +174,227 @@
     const settingLabel = state.setting === "community" ? "внебольничная" : "нозокомиальная";
     let body = '<div class="scheme"><p class="line-label">Пройденный маршрут</p><p>' + esc(route.title) + ' → ' + settingLabel + ' инфекция → тип ' + esc(state.group) + '</p></div>';
     if (!result.cards.length) body += '<div class="alert alert-danger">Для выбранных условий нет готового варианта в отфильтрованном наборе. Не подбирайте препарат автоматически.</div>';
-    result.cards.forEach(c => {
-      body += '<div class="scheme"><h3>' + esc(c.title) + '</h3><ul>' + c.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+    result.cards.forEach((c, cardIndex) => {
+      body += '<div class="scheme"><h3>' + esc(c.title) + '</h3><div class="choices">';
+      c.items.forEach((item, itemIndex) => {
+        body += choiceButton(item, "select-scheme", cardIndex + "|" + itemIndex, "Посмотреть стандартные дозы и условия коррекции по КК");
+      });
+      body += '</div></div>';
     });
     result.notes.forEach(n => { body += '<div class="alert">' + esc(n) + '</div>'; });
-    body += '<div class="alert">Дозировки не показываются: дозировочная база ещё не прошла отдельную сверку. Это список вариантов эмпирической терапии, а не готовое назначение.</div>';
+    if (result.cards.length) body += '<div class="alert">Выберите конкретный вариант схемы. На следующем экране будут показаны стандартные дозы из приложения № 4 приказа МОКМЦ № 575. Коррекция по КК выполняется отдельно и только для поддерживаемых режимов.</div>';
     body += '<p class="hint">Источник маршрута: ' + esc(route.source || model.source.routeAuthority) + '. Локальный фильтр: приказ МОКМЦ № 575, стр. ' + esc(model.source.mokmcPages[state.localization]) + '.</p>';
-    panel("Результат", "Проверьте соответствие клинической ситуации выбранной ветви и локальным ограничениям.", body,
-      button("Назад", "back") + button("Проверить коррекцию дозы по КК", "renal-open", null, true) + button("Начать заново", "home"), stepNumber());
+    panel("Результат", "Выберите один из вариантов эмпирической антибиотикотерапии.", body,
+      button("Назад", "back") + button("Начать заново", "home"), stepNumber());
   }
 
   function renalOption(value, label, selected) {
     return '<option value="' + esc(value) + '"' + (selected === value ? ' selected' : '') + '>' + esc(label) + '</option>';
   }
-  function renalSpecificInputs(form) {
-    const id = form.drugId;
-    let html = "";
-    if (id === "aztreonam") {
-      html += '<div class="field"><label for="renal-maintenance-mg">Исходная разовая поддерживающая доза, мг</label><input id="renal-maintenance-mg" type="number" min="0.1" step="any" inputmode="decimal" value="' + esc(form.maintenanceDoseMg) + '"></div>';
-      html += '<div class="field"><label for="renal-interval-hours">Интервал исходной поддерживающей схемы, часов</label><input id="renal-interval-hours" type="number" min="1" max="48" step="any" inputmode="decimal" value="' + esc(form.intervalHours) + '"></div>';
-    } else if (id === "cotrimoxazole") {
-      html += '<div class="field"><label for="renal-daily-tmp">Исходная суточная доза триметоприма, мг</label><input id="renal-daily-tmp" type="number" min="0.1" step="any" inputmode="decimal" value="' + esc(form.dailyTmpMg) + '"></div>';
-    } else if (id === "levofloxacin") {
-      html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
-        renalOption("","Выберите режим",form.regimen) + renalOption("500_q24","500 мг q24 ч",form.regimen) + renalOption("500_q12","500 мг q12 ч",form.regimen) + '</select></div>';
-    } else if (id === "imipenem_cilastatin") {
-      html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
-        renalOption("","Выберите режим",form.regimen) + renalOption("500_q6","500 мг q6 ч",form.regimen) +
-        renalOption("1000_q8","1 г q8 ч",form.regimen) + renalOption("1000_q6","1 г q6 ч — специальный режим",form.regimen) + '</select></div>';
-    } else if (id === "meropenem") {
-      html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
-        renalOption("","Выберите режим",form.regimen) + renalOption("1000_q8","1 г q8 ч",form.regimen) +
-        renalOption("2000_q8","2 г q8 ч — требует отдельного согласования",form.regimen) + '</select></div>';
-    } else if (id === "cefepime") {
-      html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
-        renalOption("","Выберите режим",form.regimen) + renalOption("500_q12","500 мг q12 ч",form.regimen) +
-        renalOption("1000_q12","1 г q12 ч",form.regimen) + renalOption("2000_q12","2 г q12 ч",form.regimen) +
-        renalOption("2000_q8","2 г q8 ч",form.regimen) + '</select></div>';
-    } else if (id === "cefoperazone_sulbactam") {
-      html += '<div class="choices">' + checkboxState("renal-ratio-confirm","Подтверждаю форму 1:1 и локальный исходный режим 4 г 2 раза/сут",form.ratioConfirmed) + '</div>';
-    } else if (id === "ertapenem") {
-      html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
-        renalOption("","Выберите режим",form.regimen) +
-        renalOption("1000_q24","1 г q24 ч — стандартный режим",form.regimen) +
-        renalOption("1000_q12","1 г q12 ч — локальный нестандартный режим",form.regimen) + '</select></div>';
-    } else if (id === "amoxicillin_clavulanate_iv") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю в/в форму 1,2 г (1000/200 мг)",form.regimenConfirmed) + '</div>';
-    } else if (id === "daptomycin") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходный режим 4–6 мг/кг q24 ч",form.regimenConfirmed) + '</div>';
-    } else if (id === "clarithromycin") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходный режим 500 мг q12 ч",form.regimenConfirmed) + '</div>';
-    } else if (id === "cefazolin") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю локальную разовую дозу 1 г",form.regimenConfirmed) + '</div>';
-    } else if (id === "cefotaxime") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходный режим 2 г q8 ч",form.regimenConfirmed) + '</div>';
-    } else if (id === "ceftriaxone") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю локальный исходный режим 2 г q12 ч (4 г/сут)",form.regimenConfirmed) + '</div>';
-    } else if (id === "cefotaxime_sulbactam") {
-      html += '<div class="alert">Модуль покажет ограничения отдельных компонентов, но не будет автоматически пересобирать фиксированную комбинацию.</div>';
-    } else if (id === "ceftaroline") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю стандартный исходный режим 600 мг q12 ч",form.regimenConfirmed) + '</div>';
-    } else if (id === "ceftazidime") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходную локальную схему 2 г q8 ч",form.regimenConfirmed) + '</div>';
-    } else if (id === "ceftazidime_avibactam") {
-      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю стандартный исходный режим 2,5 г q8 ч (2 г/0,5 г)",form.regimenConfirmed) + '</div>';
-    } else if (id === "colistimethate") {
-      html += '<div class="alert">Автоматический расчёт отключён до утверждения правила выбора массы тела при ожирении.</div>';
-    } else if (id === "ampicillin_sulbactam") {
-      html += '<div class="alert">Автоматический расчёт отключён: пороги источника индексированы на 1,73 м², а Cockcroft–Gault даёт абсолютный КК.</div>';
+
+  function selectedSchemeDefinition() {
+    if (!state.selectedScheme) return {item:"",components:[]};
+    return window.LocalDoseEngine.resolveScheme(state.selectedScheme.item);
+  }
+
+  function renderDrugDose(component, drugId) {
+    const entry = window.LocalDoseEngine.getDrug(localDoseData, drugId);
+    const adjustment = state.renalAdjustments && state.renalAdjustments[component.key];
+    if (!entry) {
+      const label = component.label || component.name || component.id || drugId;
+      const note = localDoseData.notListed && localDoseData.notListed[label];
+      return '<div class="scheme"><h3>' + esc(label) + '</h3><div class="alert">' +
+        esc(note || "Для этого компонента в приложении № 4 не найдена однозначная стандартная дозировка. Не подставлять дозу по аналогии.") +
+        '</div></div>';
     }
+    let html = '<div class="scheme"><h3>' + esc(entry.name) + '</h3>' +
+      '<p class="line-label">Стандартная доза по локальному приказу</p><p>' + esc(entry.dose) + '</p>' +
+      '<p class="hint">Приложение № 4 приказа МОКМЦ № 575, стр. ' + entry.page + '.</p>';
+    if (entry.note) html += '<div class="alert">' + esc(entry.note) + '</div>';
+    if (adjustment) {
+      const label = adjustment.kind === "automatic" ? "Коррекция по КК выполнена" :
+        adjustment.kind === "conditional" ? "Условная коррекция по КК" :
+        adjustment.kind === "blocked" ? "Коррекция заблокирована" : "Автоматическая коррекция не выполнена";
+      html += '<div class="field-group"><p class="line-label">' + esc(label) + '</p><strong>' + esc(adjustment.title) + '</strong><ul>' +
+        adjustment.lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      adjustment.warnings.forEach(w => { html += '<div class="alert">' + esc(w) + '</div>'; });
+      html += '</div>';
+    }
+    const renal = entry.renalOptions || {};
+    const key = component.key;
+    if (entry.renalId && renal.requiresRegimenChoice) {
+      const selected = state.selectedScheme.regimens[key] || "";
+      html += '<div class="field"><label for="scheme-regimen-' + esc(key) + '">Исходный режим для коррекции</label><select id="scheme-regimen-' + esc(key) + '" data-scheme-regimen="' + esc(key) + '">' +
+        renalOption("", "Выберите исходный режим", selected) +
+        renal.regimens.map(x => renalOption(x.value, x.label, selected)).join('') + '</select></div>';
+    }
+    if (entry.renalId && renal.requiresConfirmation) {
+      const checked = !!state.selectedScheme.confirmations[key];
+      html += '<div class="choices"><label class="choice"><input type="checkbox" data-scheme-confirm="' + esc(key) + '"' +
+        (checked ? ' checked' : '') + '><span>' + esc(renal.confirmationLabel || "Подтверждаю исходный режим для коррекции по КК") + '</span></label></div>';
+    }
+    html += '</div>';
     return html;
   }
-  function renderRenal() {
-    const form = state.renalForm || (state.renalForm = renalDefaults());
-    const drug = renalData.drugs.find(x => x.id === form.drugId);
-    const groups = [
-      ["automatic","Автоматический расчёт — 21"],
-      ["conditional","Условный режим — 7"],
-      ["manual","Не автоматизируется — 7"],
-      ["blocked","Заблокировано — 1"]
-    ];
-    let options = '<option value="">Выберите антибиотик из схемы выше</option>';
-    groups.forEach(([status,label]) => {
-      options += '<optgroup label="' + esc(label) + '">';
-      renalData.drugs.filter(x => x.status === status).forEach(x => { options += renalOption(x.id,x.name,form.drugId); });
-      options += '</optgroup>';
-    });
-    let body = '<div class="alert">Расчёт выполняется по Cockcroft–Gault в абсолютных мл/мин. Только стабильный креатинин, без диализа/ЗПТ. Выберите препарат из рекомендованной схемы выше.</div>';
-    body += '<div class="field"><label for="renal-drug">Антибактериальный препарат</label><select id="renal-drug">' + options + '</select></div>';
-    if (drug) {
-      body += '<div class="scheme"><p class="line-label">Статус дозировочной базы</p><p>' + esc(drug.status === "automatic" ? "Автоматический режим для указанных в источнике условий" : drug.status === "conditional" ? "Условная автоматизация — только при соблюдении указанной формы/исходного режима" : drug.status === "blocked" ? "Заблокировано до разрешения противоречия" : "Требуется ручной подбор, ТЛМ или уточнение источника") + '</p><p>' + esc(drug.note) + '</p></div>';
+
+  function renderScheme() {
+    const selected = state.selectedScheme;
+    if (!selected) { state.screen = "result"; return renderResult(); }
+    const definition = selectedSchemeDefinition();
+    selected.choices = selected.choices || {};
+    selected.optional = selected.optional || {};
+    selected.confirmations = selected.confirmations || {};
+    selected.regimens = selected.regimens || {};
+    let body = '<div class="scheme"><p class="line-label">Выбранный вариант</p><h3>' + esc(selected.cardTitle) + '</h3><p>' + esc(selected.item) + '</p></div>';
+    if (definition.note) body += '<div class="alert">' + esc(definition.note) + '</div>';
+    if (state.renalCrcl) {
+      body += '<div class="alert alert-success"><strong>КК Cockcroft–Gault: ' + esc(state.renalCrcl.displayCrCl) +
+        ' мл/мин.</strong> Ниже показан результат коррекции для каждого компонента, для которого в проекте есть применимое правило.</div>';
+    } else {
+      body += '<p class="hint">Стандартные дозы приведены для взрослых с сохранной функцией почек.</p>';
     }
-    body += '<div class="field-grid">';
-    body += '<div class="field"><label for="renal-sex">Пол для формулы</label><select id="renal-sex">' + renalOption("","Выберите пол",form.sex) + renalOption("male","Мужской",form.sex) + renalOption("female","Женский",form.sex) + '</select></div>';
-    body += '<div class="field"><label for="renal-age">Возраст, лет</label><input id="renal-age" type="number" min="18" max="120" step="1" inputmode="numeric" value="' + esc(form.age) + '"></div>';
-    body += '<div class="field"><label for="renal-weight">Масса для Cockcroft–Gault, кг</label><input id="renal-weight" type="number" min="1" max="400" step="any" inputmode="decimal" value="' + esc(form.weightKg) + '"></div>';
-    body += '<div class="field"><label for="renal-creatinine">Креатинин</label><input id="renal-creatinine" type="number" min="0.01" step="any" inputmode="decimal" value="' + esc(form.creatinine) + '"></div>';
-    body += '<div class="field"><label for="renal-creatinine-unit">Единицы креатинина</label><select id="renal-creatinine-unit">' + renalOption("","Выберите единицы",form.creatinineUnit) + renalOption("umol","мкмоль/л",form.creatinineUnit) + renalOption("mgdl","мг/дл",form.creatinineUnit) + '</select></div>';
-    body += '</div>';
-    body += '<div class="choices">' + checkboxState("renal-stable","Креатинин стабилен; нет ОПП/динамического изменения",form.stable) +
-      checkboxState("renal-dialysis","Пациент получает диализ или другую ЗПТ",form.dialysis) + '</div>';
-    body += '<p class="hint">Массу для формулы выбирает врач. Калькулятор не определяет автоматически фактическую, идеальную или скорректированную массу. Для колистиметата натрия правило массы тела отдельно не утверждено.</p>';
-    if (drug) body += '<div class="field-group"><h3>Исходная схема / дополнительные условия</h3>' + renalSpecificInputs(form) + '</div>';
+    definition.components.forEach(component => {
+      if (component.type === "choice") {
+        const value = selected.choices[component.key] || "";
+        const isOptional = !!component.optional;
+        body += '<div class="field"><label for="scheme-choice-' + esc(component.key) + '">' + esc(component.label) + (isOptional ? ' (необязательно)' : '') + '</label><select id="scheme-choice-' + esc(component.key) + '" data-scheme-choice="' + esc(component.key) + '">';
+        body += renalOption("", isOptional ? "Не добавлять" : "Выберите препарат", value);
+        component.options.forEach(id => {
+          const entry = window.LocalDoseEngine.getDrug(localDoseData,id);
+          body += renalOption(id, entry ? entry.name : id, value);
+        });
+        body += '</select></div>';
+        if (value) body += renderDrugDose(component,value);
+      } else if (component.type === "drug") {
+        if (component.optional) {
+          const checked = !!selected.optional[component.key];
+          const entry = window.LocalDoseEngine.getDrug(localDoseData,component.id);
+          body += '<div class="choices"><label class="choice"><input type="checkbox" data-scheme-optional="' + esc(component.key) + '"' +
+            (checked ? ' checked' : '') + '><span>Добавить как необязательный компонент: ' + esc(entry ? entry.name : component.id) + '</span></label></div>';
+          if (checked) body += renderDrugDose(component,component.id);
+        } else {
+          body += renderDrugDose(component,component.id);
+        }
+      } else {
+        if (!component.optional) {
+          body += '<div class="scheme"><h3>' + esc(component.label) + '</h3><div class="alert">' + esc(component.note) + '</div></div>';
+        } else {
+          body += '<div class="alert">' + esc(component.label + ": " + component.note) + '</div>';
+        }
+      }
+    });
     if (state.renalError) body += '<div class="alert alert-danger" role="alert">' + esc(state.renalError) + '</div>';
-    panel("КК и коррекция дозы", "Введите параметры пациента и выберите препарат. Неизвестные единицы и неподдерживаемые режимы не интерпретируются автоматически.", body,
-      button("Назад к схеме", "renal-return") + button("Рассчитать", "renal-calc", null, true), "Дозировочный модуль");
+    body += '<div class="alert">Дозировки выше воспроизводят приложение № 4 приказа МОКМЦ № 575. Если препарат или фиксированная комбинация не имеют однозначной строки в таблице, доза не рассчитывается по аналогии.</div>';
+    const recalcLabel = state.renalCrcl ? "Изменить параметры / пересчитать по КК" : "Пересчитать по КК";
+    panel("Выбранная схема и дозы", "Проверьте состав схемы, лекарственную форму и специальные условия.", body,
+      button("Назад к вариантам", "back") + button(recalcLabel, "renal-open", null, true), "Стандартные дозы");
   }
+
   function captureRenalForm() {
     const f = state.renalForm || (state.renalForm = renalDefaults());
     const val = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
     const isChecked = id => { const el = document.getElementById(id); return !!(el && el.checked); };
-    f.drugId = val("renal-drug") || f.drugId;
-    f.sex = val("renal-sex") || f.sex;
-    f.age = val("renal-age") == null ? f.age : val("renal-age");
-    f.weightKg = val("renal-weight") == null ? f.weightKg : val("renal-weight");
-    f.creatinine = val("renal-creatinine") == null ? f.creatinine : val("renal-creatinine");
-    f.creatinineUnit = val("renal-creatinine-unit") || f.creatinineUnit;
+    if (val("renal-sex") !== undefined) f.sex = val("renal-sex");
+    if (val("renal-age") !== undefined) f.age = val("renal-age");
+    if (val("renal-weight") !== undefined) f.weightKg = val("renal-weight");
+    if (val("renal-creatinine") !== undefined) f.creatinine = val("renal-creatinine");
+    if (val("renal-creatinine-unit") !== undefined) f.creatinineUnit = val("renal-creatinine-unit");
     f.stable = isChecked("renal-stable");
     f.dialysis = isChecked("renal-dialysis");
-    if (val("renal-maintenance-mg") !== undefined) f.maintenanceDoseMg = val("renal-maintenance-mg");
-    if (val("renal-interval-hours") !== undefined) f.intervalHours = val("renal-interval-hours");
-    if (val("renal-daily-tmp") !== undefined) f.dailyTmpMg = val("renal-daily-tmp");
-    if (val("renal-regimen") !== undefined) f.regimen = val("renal-regimen");
-    if (document.getElementById("renal-ratio-confirm")) f.ratioConfirmed = isChecked("renal-ratio-confirm");
-    if (document.getElementById("renal-regimen-confirm")) f.regimenConfirmed = isChecked("renal-regimen-confirm");
     return f;
   }
-  function renderRenalResult() {
-    const c = state.renalCrcl, result = state.renalResult;
-    let body = '<div class="scheme"><p class="line-label">Клиренс креатинина Cockcroft–Gault</p><p><strong>' + esc(c.displayCrCl) + ' мл/мин</strong> (абсолютное значение, не индексировано на 1,73 м²).</p><p class="hint">Креатинин: ' + esc(c.creatinineMgDl) + ' мг/дл после пересчёта единиц. ' + esc(c.note) + '</p></div>';
-    const kindLabel = result.kind === "automatic" ? "Автоматический расчёт" : result.kind === "conditional" ? "Условный расчёт" : result.kind === "blocked" ? "Заблокировано" : "Ручной подбор";
-    body += '<div class="scheme"><h3>' + esc(result.title) + '</h3><p class="line-label">' + esc(kindLabel) + '</p><ul>' + result.lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
-    result.warnings.forEach(w => { body += '<div class="alert">' + esc(w) + '</div>'; });
-    body += '<div class="alert">Результат воспроизводит алгоритм дозировочного файла проекта. Он не заменяет проверку конкретной инструкции, клиническую оценку, ТЛМ и контроль функции почек. При ОПП/нестабильном креатинине или ЗПТ автоматический расчёт запрещён.</div>';
-    panel("Результат коррекции дозы", "Проверьте исходную схему, лекарственную форму и единицы перед использованием результата.", body,
-      button("Изменить параметры", "renal-edit") + button("К итоговой схеме", "renal-return", null, true), "Дозировочный модуль");
+
+  function renderRenal() {
+    const form = state.renalForm || (state.renalForm = renalDefaults());
+    const selected = state.selectedScheme;
+    let body = '<div class="scheme"><p class="line-label">Выбранная схема</p><p>' + esc(selected ? selected.item : "") + '</p></div>';
+    body += '<div class="alert">КК рассчитывается по Cockcroft–Gault в абсолютных мл/мин. После расчёта приложение вернёт вас к выбранной схеме и покажет скорректированные дозы там, где есть применимое правило. Для остальных компонентов будет указано, что требуется ручной подбор.</div>';
+    body += '<div class="field-grid">';
+    body += '<div class="field"><label for="renal-sex">Пол для формулы</label><select id="renal-sex">' + renalOption("", "Выберите пол", form.sex) + renalOption("male", "Мужской", form.sex) + renalOption("female", "Женский", form.sex) + '</select></div>';
+    body += '<div class="field"><label for="renal-age">Возраст, лет</label><input id="renal-age" type="number" min="18" max="120" step="1" inputmode="numeric" value="' + esc(form.age) + '"></div>';
+    body += '<div class="field"><label for="renal-weight">Масса для Cockcroft–Gault, кг</label><input id="renal-weight" type="number" min="1" max="400" step="any" inputmode="decimal" value="' + esc(form.weightKg) + '"></div>';
+    body += '<div class="field"><label for="renal-creatinine">Креатинин</label><input id="renal-creatinine" type="number" min="0.01" step="any" inputmode="decimal" value="' + esc(form.creatinine) + '"></div>';
+    body += '<div class="field"><label for="renal-creatinine-unit">Единицы креатинина</label><select id="renal-creatinine-unit">' + renalOption("", "Выберите единицы", form.creatinineUnit) + renalOption("umol", "мкмоль/л", form.creatinineUnit) + renalOption("mgdl", "мг/дл", form.creatinineUnit) + '</select></div>';
+    body += '</div>';
+    body += '<div class="choices">' + checkboxState("renal-stable", "Креатинин стабилен; нет ОПП/динамического изменения", form.stable) +
+      checkboxState("renal-dialysis", "Пациент получает диализ или другую ЗПТ", form.dialysis) + '</div>';
+    body += '<p class="hint">Массу для формулы выбирает врач. Калькулятор не определяет автоматически фактическую, идеальную или скорректированную массу. Расчёт для нестабильного креатинина и ЗПТ запрещён.</p>';
+    if (state.renalError) body += '<div class="alert alert-danger" role="alert">' + esc(state.renalError) + '</div>';
+    panel("Пересчёт доз по клиренсу креатинина", "Введите параметры пациента. После расчёта вернётесь к дозам выбранной схемы.", body,
+      button("Назад к дозам", "back") + button("Рассчитать и вернуться к схеме", "renal-calc", null, true), "Коррекция по КК");
+  }
+
+  function activeSchemeComponents(definition) {
+    const selected = state.selectedScheme;
+    const active = [];
+    const missing = [];
+    definition.components.forEach(component => {
+      if (component.type === "unresolved") {
+        if (!component.optional) active.push({component,id:null});
+        return;
+      }
+      if (component.type === "drug") {
+        if (component.optional && !selected.optional[component.key]) return;
+        active.push({component,id:component.id});
+        return;
+      }
+      const id = selected.choices[component.key] || "";
+      if (!id) {
+        if (!component.optional) missing.push(component.label);
+        return;
+      }
+      active.push({component,id});
+    });
+    return {active,missing};
+  }
+
+  function calculateSchemeRenalAdjustments(crcl) {
+    const definition = selectedSchemeDefinition();
+    const active = activeSchemeComponents(definition);
+    const adjustments = {};
+    active.active.forEach(({component,id}) => {
+      if (!id) {
+        adjustments[component.key] = {
+          kind:"manual", title:"Доза компонента не определена",
+          lines:[component.note || "В приложении № 4 нет однозначной дозировки для этого компонента."],
+          warnings:["КК рассчитан, но дозировка не выводится."]
+        };
+        return;
+      }
+      const entry = window.LocalDoseEngine.getDrug(localDoseData,id);
+      if (!entry) {
+        adjustments[component.key] = {kind:"manual",title:"Нет локальной дозировки",lines:["В приложении № 4 нет однозначной стандартной дозировки для выбранного наименования."],warnings:[]};
+        return;
+      }
+      if (!entry.renalId) {
+        adjustments[component.key] = {kind:"manual",title:"Автоматическая коррекция не предусмотрена",lines:["КК рассчитан, но для этого препарата/исходного режима нет подтверждённого правила коррекции, применимого к дозе приложения № 4. Требуется ручной подбор."],warnings:[]};
+        return;
+      }
+      const renal = entry.renalOptions || {};
+      if (renal.requiresConfirmation && !state.selectedScheme.confirmations[component.key]) {
+        adjustments[component.key] = {kind:"manual",title:"Исходный режим не подтверждён",lines:[renal.confirmationLabel || "Подтвердите исходную форму/режим на экране выбранной схемы."],warnings:[]};
+        return;
+      }
+      if (renal.requiresRegimenChoice && !state.selectedScheme.regimens[component.key]) {
+        adjustments[component.key] = {kind:"manual",title:"Исходный режим не выбран",lines:["Выберите точный исходный режим на экране выбранной схемы."],warnings:[]};
+        return;
+      }
+      const options = Object.assign({},renal);
+      delete options.requiresConfirmation;
+      delete options.confirmationLabel;
+      delete options.requiresRegimenChoice;
+      delete options.regimens;
+      if (renal.requiresConfirmation) {
+        if (/1:1/.test(renal.confirmationLabel || "")) options.ratioConfirmed = true;
+        else options.regimenConfirmed = true;
+      }
+      if (renal.requiresRegimenChoice) options.regimen = state.selectedScheme.regimens[component.key];
+      adjustments[component.key] = window.RenalDoseEngine.calculateDose(renalData,entry.renalId,crcl,options);
+    });
+    return adjustments;
   }
   function render() {
-    if (!model || !renalData) { panel("Загрузка модели", "Загружаю дерево решений и дозировочную базу.", "", ""); return; }
+    if (!model || !renalData || !localDoseData) { panel("Загрузка модели", "Загружаю дерево решений и дозировочную базу.", "", ""); return; }
     switch (state.screen) {
       case "home": renderHome(); break;
       case "setting": renderSetting(); break;
@@ -318,8 +404,8 @@
       case "local": renderLocal(); break;
       case "candida": renderCandida(); break;
       case "result": renderResult(); break;
+      case "scheme": renderScheme(); break;
       case "renal": renderRenal(); break;
-      case "renalResult": renderRenalResult(); break;
       default: renderHome();
     }
   }
@@ -415,18 +501,39 @@
   }
   app.addEventListener("change", event => {
     const input = event.target;
-    if (input && input.id === "renal-drug") {
-      const previousDrug = state.renalForm && state.renalForm.drugId;
-      captureRenalForm();
-      if (previousDrug !== input.value) {
-        state.renalForm.drugId = input.value;
-        state.renalForm.regimen = "";
-        state.renalForm.regimenConfirmed = false;
-        state.renalForm.ratioConfirmed = false;
-        state.renalForm.maintenanceDoseMg = "";
-        state.renalForm.intervalHours = "";
-        state.renalForm.dailyTmpMg = "";
-      }
+    if (!input) return;
+    if (input.hasAttribute && input.hasAttribute("data-scheme-choice")) {
+      const key = input.getAttribute("data-scheme-choice");
+      state.selectedScheme.choices[key] = input.value;
+      state.renalCrcl = null;
+      state.renalAdjustments = null;
+      state.renalError = "";
+      render();
+      return;
+    }
+    if (input.hasAttribute && input.hasAttribute("data-scheme-optional")) {
+      const key = input.getAttribute("data-scheme-optional");
+      state.selectedScheme.optional[key] = !!input.checked;
+      state.renalCrcl = null;
+      state.renalAdjustments = null;
+      state.renalError = "";
+      render();
+      return;
+    }
+    if (input.hasAttribute && input.hasAttribute("data-scheme-confirm")) {
+      const key = input.getAttribute("data-scheme-confirm");
+      state.selectedScheme.confirmations[key] = !!input.checked;
+      state.renalCrcl = null;
+      state.renalAdjustments = null;
+      state.renalError = "";
+      render();
+      return;
+    }
+    if (input.hasAttribute && input.hasAttribute("data-scheme-regimen")) {
+      const key = input.getAttribute("data-scheme-regimen");
+      state.selectedScheme.regimens[key] = input.value;
+      state.renalCrcl = null;
+      state.renalAdjustments = null;
       state.renalError = "";
       render();
       return;
@@ -459,15 +566,30 @@
     if (action === "manual-group") { state.group = value; return enterRoute(); }
     if (action === "local-next") return handleLocalNext();
     if (action === "candida-next") return handleCandidaNext();
+    if (action === "select-scheme") {
+      const indices = String(value||"").split("|").map(Number);
+      const result = window.ABXEngine.getRecommendations(model,state.localization,state.group,state.answers);
+      const card = result.cards[indices[0]], item = card && card.items[indices[1]];
+      if (!card || item == null) return;
+      state.selectedScheme = {cardTitle:card.title,item,kind:card.kind||"base",choices:{},optional:{},confirmations:{},regimens:{}};
+      state.renalCrcl = null;
+      state.renalAdjustments = null;
+      state.renalError = "";
+      return go("scheme");
+    }
     if (action === "renal-open") {
-      state.renalReturnScreen = state.screen;
+      const definition = selectedSchemeDefinition();
+      const active = activeSchemeComponents(definition);
+      if (active.missing.length) {
+        state.renalError = "Сначала выберите: " + active.missing.join(", ") + ".";
+        return render();
+      }
       state.renalForm = state.renalForm || renalDefaults();
       state.renalError = "";
       return go("renal");
     }
     if (action === "renal-calc") {
       const form = captureRenalForm();
-      if (!form.drugId) { state.renalError = "Выберите антибактериальный препарат."; return render(); }
       const crcl = window.RenalDoseEngine.calculateCockcroftGault({
         sex:form.sex, age:Number(form.age), weightKg:Number(form.weightKg),
         creatinine:Number(form.creatinine), creatinineUnit:form.creatinineUnit,
@@ -475,21 +597,18 @@
       });
       if (!crcl.ok) { state.renalError = crcl.error; return render(); }
       state.renalCrcl = crcl;
-      state.renalResult = window.RenalDoseEngine.calculateDose(renalData,form.drugId,crcl.crcl,form);
+      state.renalAdjustments = calculateSchemeRenalAdjustments(crcl.crcl);
       state.renalError = "";
-      return go("renalResult");
-    }
-    if (action === "renal-edit") { state.screen = "renal"; return render(); }
-    if (action === "renal-return") {
-      state.screen = state.renalReturnScreen || "result";
-      history = [];
+      state.screen = "scheme";
+      if (history.length && history[history.length-1] === "scheme") history.pop();
       return render();
     }
   });
   homeBtn.addEventListener("click", reset);
   Promise.all([
     fetch(DATA_URL).then(response => { if (!response.ok) throw new Error("decision-tree: HTTP " + response.status); return response.json(); }),
-    fetch("data/renal-dosing-v1.json").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); })
-  ]).then(([json,doses]) => { model = json; renalData = doses; reset(); })
-    .catch(error => { app.innerHTML = '<div class="panel"><h2>Не удалось загрузить данные</h2><p class="hint">Проверьте доступность дерева решений и дозировочной базы.</p><div class="alert alert-danger">' + esc(error.message) + '</div></div>'; });
+    fetch("data/renal-dosing-v1.json").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
+    fetch("data/local-standard-doses-v1.json").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
+  ]).then(([json,doses,localDoses]) => { model = json; renalData = doses; localDoseData = localDoses; reset(); })
+    .catch(error => { app.innerHTML = '<div class="panel"><h2>Не удалось загрузить данные</h2><p class="hint">Проверьте доступность дерева решений и локальной дозировочной базы.</p><div class="alert alert-danger">' + esc(error.message) + '</div></div>'; });
 })();
