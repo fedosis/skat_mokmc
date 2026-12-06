@@ -151,3 +151,58 @@ test('agents absent from appendix 4 are never assigned an invented standard dose
  const amikacin=LocalDose.resolveScheme('Амикацин');
  assert.equal(amikacin.components[0].id,'amikacin');
 });
+
+
+test('omitted dose units are interpreted as grams for biapenem and ceftaroline',()=>{
+ const biapenem=localDoseData.drugs.find(x=>x.id==='biapenem');
+ const ceftaroline=localDoseData.drugs.find(x=>x.id==='ceftaroline');
+ assert.match(biapenem.dose,/^0,6 г/);
+ assert.equal(biapenem.unitAssumption,'g');
+ assert.match(ceftaroline.dose,/^0,6 г/);
+ assert.equal(ceftaroline.unitAssumption,'g');
+ assert.match(localDoseData.source.rule,/считать дозу в граммах/);
+});
+
+test('sulbactam and clavulanate combinations are resolved as one drug',()=>{
+ const cases=[
+  ['Ампициллин/сульбактам','ampicillin_sulbactam'],
+  ['Амоксициллин/клавуланат','amoxicillin_clavulanate'],
+  ['Цефотаксим/сульбактам','cefotaxime_sulbactam'],
+  ['Цефепим/сульбактам','cefepime_sulbactam'],
+  ['Цефоперазон/сульбактам','cefoperazone_sulbactam'],
+  ['Цефотаксим + сульбактам','cefotaxime_sulbactam'],
+  ['Цефепим + сульбактам','cefepime_sulbactam'],
+  ['Ампициллин + сульбактам','ampicillin_sulbactam'],
+  ['Амоксициллин + клавулановая кислота','amoxicillin_clavulanate']
+ ];
+ for(const [text,id] of cases){
+  const result=LocalDose.resolveScheme(text);
+  assert.equal(result.components.length,1,text);
+  assert.equal(result.components[0].type,'drug',text);
+  assert.equal(result.components[0].id,id,text);
+ }
+ const combo=LocalDose.resolveScheme('Ампициллин/сульбактам + клиндамицин');
+ assert.deepEqual(combo.components.map(x=>x.id),['ampicillin_sulbactam','clindamycin']);
+});
+
+test('SKAT ± sulbactam means one selectable base or fixed-combination product',()=>{
+ const cefotaxime=LocalDose.resolveScheme('Цефотаксим ± сульбактам');
+ assert.equal(cefotaxime.components.length,1);
+ assert.equal(cefotaxime.components[0].type,'choice');
+ assert.deepEqual(cefotaxime.components[0].options,['cefotaxime','cefotaxime_sulbactam']);
+ assert.equal(cefotaxime.components[0].defaultValue,'cefotaxime');
+ const cefepime=LocalDose.resolveScheme('Цефепим ± сульбактам');
+ assert.equal(cefepime.components.length,1);
+ assert.deepEqual(cefepime.components[0].options,['cefepime','cefepime_sulbactam']);
+ assert.equal(cefepime.components[0].defaultValue,'cefepime');
+});
+
+test('non-fixed ceftriaxone plus sulbactam remains one combined regimen with component doses',()=>{
+ const result=LocalDose.resolveScheme('Цефтриаксон + сульбактам');
+ assert.equal(result.components.length,1);
+ assert.equal(result.components[0].type,'combination');
+ assert.deepEqual(result.components[0].parts,['ceftriaxone','sulbactam']);
+ const standalone=LocalDose.resolveScheme('Сульбактам');
+ assert.equal(standalone.components[0].type,'unresolved');
+ assert.match(localDoseData.notListed['Сульбактам'],/1–4 г\/сутки/);
+});
