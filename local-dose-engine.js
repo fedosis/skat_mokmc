@@ -31,6 +31,8 @@
     "Сульбактам":"not-listed:sulbactam-standalone",
     "Клавулановая кислота":"not-listed:clavulanate-standalone",
     "Клавуланат":"not-listed:clavulanate-standalone",
+    "Клавулановой кислотой":"not-listed:clavulanate-standalone",
+    "Клавулоновой кислотой":"not-listed:clavulanate-standalone",
     "Тигециклин":"tigecycline",
     "Цефазолин":"cefazolin",
     "Цефотаксим":"cefotaxime",
@@ -69,6 +71,8 @@
     "ампициллин + сульбактам":"ampicillin_sulbactam",
     "амоксициллин + клавулановая кислота":"amoxicillin_clavulanate",
     "амоксициллин + клавуланат":"amoxicillin_clavulanate",
+    "амоксициллин + клавулановой кислотой":"amoxicillin_clavulanate",
+    "амоксициллин + клавулоновой кислотой":"amoxicillin_clavulanate",
     "цефотаксим + сульбактам":"cefotaxime_sulbactam",
     "цефепим + сульбактам":"cefepime_sulbactam",
     "цефоперазон + сульбактам":"cefoperazone_sulbactam"
@@ -80,8 +84,15 @@
     return key ? aliases[key] : null;
   }
 
+  function canonicalInhibitor(value) {
+    const term = String(value||"").trim().toLowerCase();
+    if (/сульбактам/.test(term)) return "сульбактам";
+    if (/клавулан/.test(term)) return "клавулановая кислота";
+    return term;
+  }
+
   function parseCombinationPair(first,second,key,optional) {
-    const normalized = String(first).trim().toLowerCase() + " + " + String(second).trim().toLowerCase();
+    const normalized = String(first).trim().toLowerCase() + " + " + canonicalInhibitor(second);
     if (fixedPairs[normalized]) return drug(fixedPairs[normalized],fixedPairs[normalized],optional);
     const antibioticId = getAlias(first);
     if (/^сульбактам$/i.test(String(second).trim()) && antibioticId && !antibioticId.startsWith("not-listed:")) {
@@ -94,7 +105,7 @@
   function parsePart(raw, key, optional) {
     const part = String(raw||"").trim().replace(/[.,;]$/,"");
     if (!part) return null;
-    const slashPair = part.match(/^(.+?)\s*\/\s*(сульбактам|клавулановая кислота|клавуланат)$/i);
+    const slashPair = part.match(/^(.+?)\s*\/\s*(сульбактам|клавулановая кислота|клавуланат|клавулановой кислотой|клавулоновой кислотой)$/i);
     if (slashPair) return parseCombinationPair(slashPair[1],slashPair[2],key,optional);
     if (/макролид/i.test(part) && /респираторн.*фторхинолон/i.test(part)) {
       return choice(key,"Макролид или респираторный фторхинолон",macrolides.concat(respiratoryFqs),optional);
@@ -184,7 +195,7 @@
       for (let i=0;i<tokens.length;i++) {
         const first = tokens[i].trim();
         const second = tokens[i+1] && tokens[i+1].trim();
-        if (second && /^(сульбактам|клавулановая кислота|клавуланат)$/i.test(second)) {
+        if (second && /^(сульбактам|клавулановая кислота|клавуланат|клавулановой кислотой|клавулоновой кислотой)$/i.test(second)) {
           components.push(parseCombinationPair(first,second,"component_"+(++index),optional));
           i++;
           continue;
