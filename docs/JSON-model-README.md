@@ -61,8 +61,8 @@
 - `tests/engine.test.js` — классификация I/II/IIIa/IIIb и условные ветви.
 - `tests/model-contract.test.js` — структура модели, пересечения СКАТ × МОКМЦ, исключения и синтаксис UI.
 - `tests/app-smoke.test.js` — DOM-harness проверка начального экрана и полных пользовательских путей.
-- `node --test tests/*.test.js`: 32 passed, 0 failed.
-- GitHub Actions: https://github.com/fedosis/skat_mokmc/actions/runs/47644326035
-- GitHub Pages deployment: https://github.com/fedosis/skat_mokmc/actions/runs/47644325143
+- `node --test tests/*.test.js`: 33 passed, 0 failed.
+- GitHub Actions: https://github.com/fedosis/skat_mokmc/actions/runs/47645245304
+- GitHub Pages deployment: https://github.com/fedosis/skat_mokmc/actions/runs/47645244251
 
 Клиническая валидация, дозировки, коррекция доз при почечной недостаточности, калькуляторы тяжести пневмонии и критерии сепсиса/шока остаются отдельными этапами.
