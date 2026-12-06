@@ -189,9 +189,7 @@
     let html = "";
     if (id === "aztreonam") {
       html += '<div class="field"><label for="renal-maintenance-mg">Исходная разовая поддерживающая доза, мг</label><input id="renal-maintenance-mg" type="number" min="0.1" step="any" inputmode="decimal" value="' + esc(form.maintenanceDoseMg) + '"></div>';
-      html += '<div class="field"><label for="renal-interval-hours">Интервал исходной поддерживающей схемы</label><select id="renal-interval-hours">' +
-        renalOption("","Выберите интервал",String(form.intervalHours)) + renalOption("6","q6 ч",String(form.intervalHours)) + renalOption("8","q8 ч",String(form.intervalHours)) +
-        renalOption("12","q12 ч",String(form.intervalHours)) + renalOption("24","q24 ч",String(form.intervalHours)) + '</select></div>';
+      html += '<div class="field"><label for="renal-interval-hours">Интервал исходной поддерживающей схемы, часов</label><input id="renal-interval-hours" type="number" min="1" max="48" step="any" inputmode="decimal" value="' + esc(form.intervalHours) + '"></div>';
     } else if (id === "cotrimoxazole") {
       html += '<div class="field"><label for="renal-daily-tmp">Исходная суточная доза триметоприма, мг</label><input id="renal-daily-tmp" type="number" min="0.1" step="any" inputmode="decimal" value="' + esc(form.dailyTmpMg) + '"></div>';
     } else if (id === "levofloxacin") {
@@ -418,8 +416,17 @@
   app.addEventListener("change", event => {
     const input = event.target;
     if (input && input.id === "renal-drug") {
+      const previousDrug = state.renalForm && state.renalForm.drugId;
       captureRenalForm();
-      state.renalForm.drugId = input.value;
+      if (previousDrug !== input.value) {
+        state.renalForm.drugId = input.value;
+        state.renalForm.regimen = "";
+        state.renalForm.regimenConfirmed = false;
+        state.renalForm.ratioConfirmed = false;
+        state.renalForm.maintenanceDoseMg = "";
+        state.renalForm.intervalHours = "";
+        state.renalForm.dailyTmpMg = "";
+      }
       state.renalError = "";
       render();
       return;
