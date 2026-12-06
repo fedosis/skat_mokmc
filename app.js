@@ -277,7 +277,8 @@
         }
       } else {
         if (!component.optional) {
-          body += '<div class="scheme"><h3>' + esc(component.label) + '</h3><div class="alert">' + esc(component.note) + '</div></div>';
+          const specificNote = localDoseData.notListed && localDoseData.notListed[component.label];
+          body += '<div class="scheme"><h3>' + esc(component.label) + '</h3><div class="alert">' + esc(specificNote || component.note) + '</div></div>';
         } else {
           body += '<div class="alert">' + esc(component.label + ": " + component.note) + '</div>';
         }
@@ -580,8 +581,18 @@
     if (action === "renal-open") {
       const definition = selectedSchemeDefinition();
       const active = activeSchemeComponents(definition);
-      if (active.missing.length) {
-        state.renalError = "Сначала выберите: " + active.missing.join(", ") + ".";
+      const regimenMissing = active.active.filter(x => {
+        if (!x.id) return false;
+        const entry = window.LocalDoseEngine.getDrug(localDoseData,x.id);
+        const renal = entry && entry.renalOptions || {};
+        return renal.requiresRegimenChoice && !state.selectedScheme.regimens[x.component.key];
+      }).map(x => {
+        const entry = window.LocalDoseEngine.getDrug(localDoseData,x.id);
+        return entry ? entry.name : x.id;
+      });
+      if (active.missing.length || regimenMissing.length) {
+        const missing = active.missing.concat(regimenMissing.map(x => x + " — исходный режим"));
+        state.renalError = "Сначала уточните: " + missing.join(", ") + ".";
         return render();
       }
       state.renalForm = state.renalForm || renalDefaults();
