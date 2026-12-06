@@ -4,6 +4,8 @@ const model=require('../data/decision-tree-v1.json');
 const Engine=require('../engine.js');
 const renalData=require('../data/renal-dosing-v1.json');
 const Renal=require('../renal-engine.js');
+const localDoseData=require('../data/local-standard-doses-v1.json');
+const LocalDose=require('../local-dose-engine.js');
 const fs=require('node:fs');
 const path=require('node:path');
 const locations=['SEP','IAI','UTI','SSTI','LRT'];
@@ -84,9 +86,12 @@ test('app JavaScript parses and HTML loads the engine before the UI',()=>{
  assert.doesNotThrow(()=>new Function(appSource));
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  assert.ok(html.indexOf('engine.js') < html.indexOf('renal-engine.js'));
- assert.ok(html.indexOf('renal-engine.js') < html.indexOf('app.js'));
+ assert.ok(html.indexOf('renal-engine.js') < html.indexOf('local-dose-engine.js'));
+ assert.ok(html.indexOf('local-dose-engine.js') < html.indexOf('app.js'));
  assert.match(appSource,/window\.ABXEngine\.getRecommendations/);
  assert.match(appSource,/window\.RenalDoseEngine\.calculateCockcroftGault/);
+ assert.match(appSource,/data\/local-standard-doses-v1\.json/);
+ assert.doesNotThrow(()=>new Function(fs.readFileSync(path.join(__dirname,'..','local-dose-engine.js'),'utf8')));
  assert.doesNotThrow(()=>new Function(fs.readFileSync(path.join(__dirname,'..','renal-engine.js'),'utf8')));
 });
 
@@ -109,4 +114,39 @@ test('renal dose model covers 36 drugs and preserves agreed automation classes',
  assert.equal(typeof Renal.calculateDose,'function');
  assert.ok(renalData.globalRules.some(x=>x.includes('нестабильный креатинин')));
  assert.ok(renalData.globalRules.some(x=>x.includes('заместительная почечная терапия')));
+});
+
+test('local standard dose database reproduces all 36 rows from appendix 4 of order 575',()=>{
+ assert.equal(localDoseData.drugs.length,36);
+ assert.deepEqual(localDoseData.source.pages,[20,21]);
+ assert.match(localDoseData.source.title,/сохранной функции почек/);
+ const cefepime=localDoseData.drugs.find(x=>x.id==='cefepime');
+ assert.equal(cefepime.dose,'2 г 2–3 раза в сутки с интервалом 6–8 часов');
+ const colistin=localDoseData.drugs.find(x=>x.id==='colistimethate');
+ assert.match(colistin.dose,/9 млн МЕ в\/в/);
+ const polymyxin=localDoseData.drugs.find(x=>x.id==='polymyxin_b');
+ assert.match(polymyxin.dose,/2,5 мг\/кг 2 раза в сутки/);
+ assert.ok(polymyxin.note.includes('заблокирован'));
+});
+
+test('regimen dose resolver keeps fixed combinations intact and exposes generic choices',()=>{
+ const fixed=LocalDose.resolveScheme('Цефепим/сульбактам');
+ assert.equal(fixed.components.length,1);
+ assert.equal(fixed.components[0].id,'cefepime_sulbactam');
+ const macrolide=LocalDose.resolveScheme('Цефтаролин + макролид');
+ assert.deepEqual(macrolide.components.map(x=>x.type),['drug','choice']);
+ assert.deepEqual(macrolide.components[1].options,['azithromycin','clarithromycin']);
+ const carbapenem=LocalDose.resolveScheme('Карбапенем 2-й группы + колистиметат натрия ± тигециклин');
+ assert.equal(carbapenem.components.length,3);
+ assert.equal(carbapenem.components[0].type,'choice');
+ assert.equal(carbapenem.components[2].optional,true);
+});
+
+test('agents absent from appendix 4 are never assigned an invented standard dose',()=>{
+ const cefuroxime=LocalDose.resolveScheme('Цефуроксим');
+ assert.equal(cefuroxime.components[0].type,'unresolved');
+ assert.ok(localDoseData.notListed['Цефуроксим']);
+ const nitrofuran=LocalDose.resolveScheme('Нитрофуран + амикацин');
+ assert.equal(nitrofuran.components[0].type,'unresolved');
+ assert.equal(nitrofuran.components[1].id,'amikacin');
 });
