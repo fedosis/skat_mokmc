@@ -197,9 +197,9 @@
         if (k >= 15) return automatic("Цефтаролин — стандартный режим", ["300 мг q12 ч."], note);
         return automatic("Цефтаролин — стандартный режим", ["200 мг q12 ч."], note);
       case "ceftazidime_high_dose":
-        if (k >= 51) return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["2 г q8 ч."], note);
-        if (k >= 31) return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["2 г q12 ч."], note);
-        if (k >= 16) return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["2 г q24 ч."], note);
+        if (k > 50) return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["2 г q8 ч."], note);
+        if (k > 30) return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["2 г q12 ч."], note);
+        if (k > 15) return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["2 г q24 ч."], note);
         if (k >= 6) return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["1 г q24 ч."], note);
         return conditional("Цефтазидим — подтверждённый локальный режим 2 г q8 ч", ["1 г q48 ч."], note);
       case "ceftazidime_avibactam":
