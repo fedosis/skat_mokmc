@@ -57,10 +57,10 @@
 node --test tests/*.test.js
 ```
 
-GitHub Actions автоматически запускает тесты при push и pull request. Последняя проверка: **59 passed, 0 failed** (Node.js 22; unit-, model-contract-, renal-dose и DOM-harness тесты).
+GitHub Actions автоматически запускает тесты при push и pull request. Последняя проверка: **60 passed, 0 failed** (Node.js 22; unit-, model-contract-, renal-dose и DOM-harness тесты).
 
-- [Последний тестовый запуск](https://github.com/fedosis/skat_mokmc/actions/runs/47710130677)
-- [Сборка и публикация GitHub Pages](https://github.com/fedosis/skat_mokmc/actions/runs/47710211874)
+- [Последний тестовый запуск](https://github.com/fedosis/skat_mokmc/actions/runs/47710457004)
+- [Сборка и публикация GitHub Pages](https://github.com/fedosis/skat_mokmc/actions/runs/47710456602)
 
 ## Источники
 
