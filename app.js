@@ -175,11 +175,18 @@
     let body = '<div class="scheme"><p class="line-label">Пройденный маршрут</p><p>' + esc(route.title) + ' → ' + settingLabel + ' инфекция → тип ' + esc(state.group) + '</p></div>';
     if (!result.cards.length) body += '<div class="alert alert-danger">Для выбранных условий нет готового варианта в отфильтрованном наборе. Не подбирайте препарат автоматически.</div>';
     result.cards.forEach((c, cardIndex) => {
-      body += '<div class="scheme"><h3>' + esc(c.title) + '</h3><div class="choices">';
-      c.items.forEach((item, itemIndex) => {
-        body += choiceButton(item, "select-scheme", cardIndex + "|" + itemIndex, "Посмотреть стандартные дозы и условия коррекции по КК");
-      });
-      body += '</div></div>';
+      body += '<div class="scheme"><h3>' + esc(c.title) + '</h3>';
+      if (c.kind === "conditional") {
+        body += '<p class="hint">Условное дополнение. Его можно включить после выбора базовой схемы.</p><ul>' +
+          c.items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>';
+      } else {
+        body += '<div class="choices">';
+        c.items.forEach((item, itemIndex) => {
+          body += choiceButton(item, "select-scheme", cardIndex + "|" + itemIndex, "Посмотреть стандартные дозы и условия коррекции по КК");
+        });
+        body += '</div>';
+      }
+      body += '</div>';
     });
     result.notes.forEach(n => { body += '<div class="alert">' + esc(n) + '</div>'; });
     if (result.cards.length) body += '<div class="alert">Выберите конкретный вариант схемы. На следующем экране будут показаны стандартные дозы из приложения № 4 приказа МОКМЦ № 575. Коррекция по КК выполняется отдельно и только для поддерживаемых режимов.</div>';
@@ -284,6 +291,30 @@
         }
       }
     });
+    const addons = selected.addOns || [];
+    const applicableAddons = addons.filter(addon => {
+      if (!/цефалоспориновым вариантам/i.test(addon.title)) return true;
+      return /^(Цефазолин|Цефотаксим|Цефтриаксон|Цефепим|Цефтазидим|Цефтаролин)/i.test(selected.item);
+    });
+    if (applicableAddons.length) {
+      body += '<div class="field-group"><h3>Условные дополнения по СКАТ</h3><p class="hint">Отметьте только те компоненты, которые действительно показаны в выбранной клинической ситуации.</p>';
+      applicableAddons.forEach(addon => {
+        const definition = window.LocalDoseEngine.resolveScheme(addon.item);
+        const first = definition.components[0];
+        if (definition.components.length !== 1 || !first || first.type !== "drug") {
+          body += '<div class="alert">' + esc(addon.title + ": " + addon.item + ". Компонент требует отдельного выбора; автоматическое добавление не выполняется.") + '</div>';
+          return;
+        }
+        const checked = !!selected.addOnsSelected[addon.key];
+        const entry = window.LocalDoseEngine.getDrug(localDoseData,first.id);
+        body += '<div class="choices"><label class="choice"><input type="checkbox" data-scheme-addon="' + esc(addon.key) + '"' +
+          (checked ? ' checked' : '') + '><span>' + esc(addon.title + ": " + (entry ? entry.name : addon.item)) + '</span></label></div>';
+        if (checked) body += renderDrugDose({key:addon.key},first.id);
+      });
+      body += '</div>';
+    } else if (addons.length) {
+      body += '<div class="alert">Условное дополнение из этой ветви не применяется к выбранной альтернативе; оператор СКАТ сохраняется только для цефалоспориновых вариантов.</div>';
+    }
     if (state.renalError) body += '<div class="alert alert-danger" role="alert">' + esc(state.renalError) + '</div>';
     body += '<div class="alert">Дозировки выше воспроизводят приложение № 4 приказа МОКМЦ № 575. Если препарат или фиксированная комбинация не имеют однозначной строки в таблице, доза не рассчитывается по аналогии.</div>';
     const recalcLabel = state.renalCrcl ? "Изменить параметры / пересчитать по КК" : "Пересчитать по КК";
@@ -345,6 +376,16 @@
         return;
       }
       active.push({component,id});
+    });
+    (selected.addOns || []).forEach(addon => {
+      if (!selected.addOnsSelected[addon.key]) return;
+      const addonDefinition = window.LocalDoseEngine.resolveScheme(addon.item);
+      const component = addonDefinition.components[0];
+      if (addonDefinition.components.length === 1 && component && component.type === "drug") {
+        active.push({component:Object.assign({},component,{key:addon.key}),id:component.id});
+      } else {
+        active.push({component:{key:addon.key,label:addon.item,note:"Условное дополнение не имеет однозначной дозировочной привязки."},id:null});
+      }
     });
     return {active,missing};
   }
@@ -521,6 +562,15 @@
       render();
       return;
     }
+    if (input.hasAttribute && input.hasAttribute("data-scheme-addon")) {
+      const key = input.getAttribute("data-scheme-addon");
+      state.selectedScheme.addOnsSelected[key] = !!input.checked;
+      state.renalCrcl = null;
+      state.renalAdjustments = null;
+      state.renalError = "";
+      render();
+      return;
+    }
     if (input.hasAttribute && input.hasAttribute("data-scheme-confirm")) {
       const key = input.getAttribute("data-scheme-confirm");
       state.selectedScheme.confirmations[key] = !!input.checked;
@@ -572,7 +622,12 @@
       const result = window.ABXEngine.getRecommendations(model,state.localization,state.group,state.answers);
       const card = result.cards[indices[0]], item = card && card.items[indices[1]];
       if (!card || item == null) return;
-      state.selectedScheme = {cardTitle:card.title,item,kind:card.kind||"base",choices:{},optional:{},confirmations:{},regimens:{}};
+      const addOns = result.cards.filter(x => x.kind === "conditional").flatMap((x,addOnCardIndex) =>
+        x.items.map((addOnItem,addOnItemIndex) => ({
+          title:x.title,item:addOnItem,key:"addon_" + addOnCardIndex + "_" + addOnItemIndex
+        }))
+      );
+      state.selectedScheme = {cardTitle:card.title,item,kind:card.kind||"base",choices:{},optional:{},confirmations:{},regimens:{},addOns,addOnsSelected:{}};
       state.renalCrcl = null;
       state.renalAdjustments = null;
       state.renalError = "";
