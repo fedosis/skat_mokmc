@@ -109,10 +109,12 @@ test('SSTI-II necrotizing infection returns combinations, not a flat list', () =
   assert.ok(!items(result).includes('Цефепим/сульбактам'));
 });
 
-test('SSTI-IIIa separates base drugs from optional add-ons', () => {
+test('SSTI-IIIa separates base drugs, optional linezolid, and standalone tigecycline', () => {
   const result=Engine.getRecommendations(model,'SSTI','IIIa',{});
   assert.deepEqual(card(result,'Основные варианты').items,['Цефепим/сульбактам','Имипенем','Меропенем']);
-  assert.ok(card(result,'Возможные дополнения (± к базовой схеме)').items.includes('Ванкомицин'));
+  assert.deepEqual(card(result,'Дополнение ± к базовой схеме').items,['Линезолид']);
+  assert.deepEqual(card(result,'Отдельный вариант по СКАТ').items,['Тигециклин']);
+  assert.ok(!items(result).includes('Ванкомицин'));
 });
 
 test('LRT-I and II select severity branches; septic shock is conditional', () => {
@@ -125,11 +127,12 @@ test('LRT-I and II select severity branches; septic shock is conditional', () =>
   assert.ok(items(result).includes('Карбапенемы 2-й группы'));
 });
 
-test('LRT-IIIa includes first-line combinations and second-line carbapenems', () => {
+test('LRT-IIIa includes the filtered first-line pair and second-line carbapenems', () => {
   const result=Engine.getRecommendations(model,'LRT','IIIa',{});
-  assert.ok(items(result).includes('Цефотаксим/сульбактам'));
+  assert.ok(items(result).includes('Цефепим/сульбактам'));
   assert.ok(items(result).includes('Эртапенем'));
   assert.ok(items(result).includes('Меропенем'));
+  assert.ok(!items(result).includes('Цефотаксим/сульбактам'));
 });
 
 test('LRT-IIIb adds linezolid only when MRSA risk is confirmed', () => {
