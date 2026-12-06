@@ -142,6 +142,12 @@
     body += checkbox("carbr-unknown","Не могу оценить хотя бы один фактор Carb-R");
     body += checkbox("carbr-reviewed","Все факторы Carb-R проверены");
     body += "</div>";
+    body += '<details class="field"><summary>Дополнительные факторы MRSA</summary><ul>' +
+      model.stratification.nosocomial.mrsaFactors.map((x) => "<li>" + esc(x) + "</li>").join("") +
+      "</ul></details>";
+    body += '<details class="field"><summary>Факторы риска Pseudomonas aeruginosa</summary><ul>' +
+      model.stratification.nosocomial.pseudomonasFactors.map((x) => "<li>" + esc(x) + "</li>").join("") +
+      "</ul></details>";
     panel("Стратификация нозокомиальной инфекции",
       "Укажите длительность пребывания и предшествующую АБТ. Если пациент не находился в одном из подразделений, укажите 0.",
       body,
@@ -223,7 +229,10 @@
         ]);
       }
     } else if (loc === "LRT" && group === "IIIb") {
-      body += radioGroup("mrsa","Есть факторы риска MRSA по СКАТ?",[
+      body += '<p><strong>Факторы риска MRSA по СКАТ:</strong></p><ul>' +
+        model.stratification.nosocomial.mrsaFactors.map((x) => "<li>" + esc(x) + "</li>").join("") +
+        "</ul>";
+      body += radioGroup("mrsa","Есть ли хотя бы один из этих факторов?",[
         {value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}
       ]);
     } else if (loc === "IAI" && group === "IIIb") {
@@ -272,6 +281,7 @@
     const g = state.group;
     let cards = [];
     let notes = [];
+    if (g === "IIIb") notes.push("По СКАТ для пациентов IIIb типа требуется консультация клинического фармаколога.");
 
     if (state.localization === "SEP") {
       if (g === "I") {
