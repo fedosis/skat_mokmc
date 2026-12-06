@@ -74,10 +74,16 @@
     "цефоперазон + сульбактам":"cefoperazone_sulbactam"
   };
 
+  function getAlias(name) {
+    const value = String(name||"").trim().toLowerCase();
+    const key = Object.keys(aliases).find(candidate => candidate.toLowerCase() === value);
+    return key ? aliases[key] : null;
+  }
+
   function parseCombinationPair(first,second,key,optional) {
     const normalized = String(first).trim().toLowerCase() + " + " + String(second).trim().toLowerCase();
     if (fixedPairs[normalized]) return drug(fixedPairs[normalized],fixedPairs[normalized],optional);
-    const antibioticId = aliases[String(first).trim()];
+    const antibioticId = getAlias(first);
     if (/^сульбактам$/i.test(String(second).trim()) && antibioticId && !antibioticId.startsWith("not-listed:")) {
       return combination(key,String(first).trim() + "/" + String(second).trim(),[antibioticId,"sulbactam"],optional);
     }
@@ -104,10 +110,10 @@
     if (/бета-лактам|β-лактам/i.test(part)) {
       return unresolved(key,"Бета-лактамный компонент", "В формулировке выбранного варианта конкретный бета-лактам не указан. Препарат и его дозу нельзя подставить автоматически.",optional);
     }
-    let alias = aliases[part];
+    let alias = getAlias(part);
     if (!alias) {
       const cleaned = part.replace(/\s*\([^)]*\)\s*/g,"").trim();
-      alias = aliases[cleaned];
+      alias = getAlias(cleaned);
     }
     if (alias) {
       if (alias.startsWith("not-listed:")) {
