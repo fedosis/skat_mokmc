@@ -91,6 +91,15 @@ test('app JavaScript parses and HTML loads the engine before the UI',()=>{
 });
 
 
+test('mobile radio and checkbox controls are excluded from full-width text-field sizing',()=>{
+ const css=fs.readFileSync(path.join(__dirname,'..','style.css'),'utf8');
+ assert.match(css,/\.field input:not\(\[type="radio"\]\):not\(\[type="checkbox"\]\),\.field select\{font:inherit/);
+ assert.match(css,/\.field input:not\(\[type="radio"\]\):not\(\[type="checkbox"\]\),\.field select\{max-width:100%;width:100%;min-height:48px\}/);
+ assert.match(css,/\.choice input\{[^}]*width:18px;min-width:18px;max-width:18px/);
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert.match(html,/style\.css\?v=20261207-1/);
+});
+
 test('renal dose model covers 36 drugs and preserves agreed automation classes',()=>{
  assert.equal(renalData.drugs.length,36);
  assert.deepEqual(renalData.statusCounts,{automatic:21,conditional:7,manual:7,blocked:1});
