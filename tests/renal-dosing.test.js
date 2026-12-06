@@ -44,20 +44,20 @@ test('aztreonam preserves initial dose and reduces maintenance dose at exact thr
 });
 
 test('amoxicillin/clavulanate IV uses exact 1.2g loading and maintenance thresholds',()=>{
-  assert.match(dose('amoxicillin_clavulanate_iv',30).lines.join(' '),/600 мг q12/);
-  assert.match(dose('amoxicillin_clavulanate_iv',10).lines.join(' '),/600 мг q12/);
-  assert.match(dose('amoxicillin_clavulanate_iv',9.9).lines.join(' '),/600 мг q24/);
-  assert.match(dose('amoxicillin_clavulanate_iv',30.1).lines.join(' '),/Коррекция не требуется/);
+  assert.match(dose('amoxicillin_clavulanate_iv',30,{regimenConfirmed:true}).lines.join(' '),/600 мг q12/);
+  assert.match(dose('amoxicillin_clavulanate_iv',10,{regimenConfirmed:true}).lines.join(' '),/600 мг q12/);
+  assert.match(dose('amoxicillin_clavulanate_iv',9.9,{regimenConfirmed:true}).lines.join(' '),/600 мг q24/);
+  assert.match(dose('amoxicillin_clavulanate_iv',30.1,{regimenConfirmed:true}).lines.join(' '),/Коррекция не требуется/);
 });
 
 test('daptomycin changes interval below 30 without reducing mg/kg dose',()=>{
-  assert.match(dose('daptomycin',30).lines.join(' '),/4–6 мг\/кг q24/);
-  assert.match(dose('daptomycin',29.9).lines.join(' '),/4–6 мг\/кг q48/);
+  assert.match(dose('daptomycin',30,{regimenConfirmed:true}).lines.join(' '),/4–6 мг\/кг q24/);
+  assert.match(dose('daptomycin',29.9,{regimenConfirmed:true}).lines.join(' '),/4–6 мг\/кг q48/);
 });
 
 test('clarithromycin halves 500mg q12 regimen below 30',()=>{
-  assert.match(dose('clarithromycin',30).lines.join(' '),/500 мг q12/);
-  assert.match(dose('clarithromycin',29.9).lines.join(' '),/250 мг q12/);
+  assert.match(dose('clarithromycin',30,{regimenConfirmed:true}).lines.join(' '),/500 мг q12/);
+  assert.match(dose('clarithromycin',29.9,{regimenConfirmed:true}).lines.join(' '),/250 мг q12/);
 });
 
 test('co-trimoxazole halves daily trimethoprim at 15–30 and blocks below 15',()=>{
@@ -103,21 +103,21 @@ test('sulbactam maximum daily dose boundaries are explicit',()=>{
 });
 
 test('cefazolin preserves loading dose and does not resolve the undefined 10–11 gap',()=>{
-  assert.match(dose('cefazolin',55).lines.join(' '),/Обычная поддерживающая/);
-  assert.match(dose('cefazolin',54.9).lines.join(' '),/1 г q8/);
-  assert.match(dose('cefazolin',34.9).lines.join(' '),/500 мг q12/);
-  assert.match(dose('cefazolin',10).lines.join(' '),/500 мг q18–24/);
-  assert.equal(dose('cefazolin',10.5).kind,'manual');
+  assert.match(dose('cefazolin',55,{regimenConfirmed:true}).lines.join(' '),/Обычная поддерживающая/);
+  assert.match(dose('cefazolin',54.9,{regimenConfirmed:true}).lines.join(' '),/1 г q8/);
+  assert.match(dose('cefazolin',34.9,{regimenConfirmed:true}).lines.join(' '),/500 мг q12/);
+  assert.match(dose('cefazolin',10,{regimenConfirmed:true}).lines.join(' '),/500 мг q18–24/);
+  assert.equal(dose('cefazolin',10.5,{regimenConfirmed:true}).kind,'manual');
 });
 
 test('cefotaxime halves maintenance dose only below 10 after initial dose',()=>{
-  assert.match(dose('cefotaxime',10).lines.join(' '),/2 г q8/);
-  assert.match(dose('cefotaxime',9.9).lines.join(' '),/Начальная доза: 2 г; затем 1 г q8/);
+  assert.match(dose('cefotaxime',10,{regimenConfirmed:true}).lines.join(' '),/2 г q8/);
+  assert.match(dose('cefotaxime',9.9,{regimenConfirmed:true}).lines.join(' '),/Начальная доза: 2 г; затем 1 г q8/);
 });
 
 test('ceftriaxone caps daily dose below 10 without inventing a replacement schedule',()=>{
-  assert.match(dose('ceftriaxone',10).lines.join(' '),/коррекция обычно не требуется/i);
-  const low=dose('ceftriaxone',9.9);
+  assert.match(dose('ceftriaxone',10,{regimenConfirmed:true}).lines.join(' '),/коррекция обычно не требуется/i);
+  const low=dose('ceftriaxone',9.9,{regimenConfirmed:true});
   assert.match(low.lines.join(' '),/не более 2 г\/сут/);
   assert.ok(low.warnings.some(x=>x.includes('4 г/сут')));
 });
@@ -140,31 +140,31 @@ test('cefoperazone/sulbactam requires 1:1 confirmation and caps combination',()=
 });
 
 test('ceftaroline standard q12 regimen follows all four renal bands',()=>{
-  assert.match(dose('ceftaroline',50.1).lines.join(' '),/600 мг q12/);
-  assert.match(dose('ceftaroline',50).lines.join(' '),/400 мг q12/);
-  assert.match(dose('ceftaroline',30).lines.join(' '),/300 мг q12/);
-  assert.match(dose('ceftaroline',14.9).lines.join(' '),/200 мг q12/);
+  assert.match(dose('ceftaroline',50.1,{regimenConfirmed:true}).lines.join(' '),/600 мг q12/);
+  assert.match(dose('ceftaroline',50,{regimenConfirmed:true}).lines.join(' '),/400 мг q12/);
+  assert.match(dose('ceftaroline',30,{regimenConfirmed:true}).lines.join(' '),/300 мг q12/);
+  assert.match(dose('ceftaroline',14.9,{regimenConfirmed:true}).lines.join(' '),/200 мг q12/);
 });
 
 test('ceftazidime high-dose table is only used for local 2g q8 and exact boundaries',()=>{
-  assert.match(dose('ceftazidime',50.1).lines.join(' '),/2 г q8/);
-  assert.match(dose('ceftazidime',50).lines.join(' '),/2 г q12/);
-  assert.match(dose('ceftazidime',30).lines.join(' '),/2 г q24/);
-  assert.match(dose('ceftazidime',15).lines.join(' '),/1 г q24/);
-  assert.match(dose('ceftazidime',5.9).lines.join(' '),/1 г q48/);
+  assert.match(dose('ceftazidime',50.1,{regimenConfirmed:true}).lines.join(' '),/2 г q8/);
+  assert.match(dose('ceftazidime',50,{regimenConfirmed:true}).lines.join(' '),/2 г q12/);
+  assert.match(dose('ceftazidime',30,{regimenConfirmed:true}).lines.join(' '),/2 г q24/);
+  assert.match(dose('ceftazidime',15,{regimenConfirmed:true}).lines.join(' '),/1 г q24/);
+  assert.match(dose('ceftazidime',5.9,{regimenConfirmed:true}).lines.join(' '),/1 г q48/);
 });
 
 test('ceftazidime/avibactam follows standard 2.5g q8 renal table',()=>{
-  assert.match(dose('ceftazidime_avibactam',50.1).lines.join(' '),/2,5 г q8/);
-  assert.match(dose('ceftazidime_avibactam',50).lines.join(' '),/1,25 г q8/);
-  assert.match(dose('ceftazidime_avibactam',30).lines.join(' '),/0,94 г q12/);
-  assert.match(dose('ceftazidime_avibactam',15).lines.join(' '),/0,94 г q24/);
-  assert.match(dose('ceftazidime_avibactam',5).lines.join(' '),/0,94 г q48/);
+  assert.match(dose('ceftazidime_avibactam',50.1,{regimenConfirmed:true}).lines.join(' '),/2,5 г q8/);
+  assert.match(dose('ceftazidime_avibactam',50,{regimenConfirmed:true}).lines.join(' '),/1,25 г q8/);
+  assert.match(dose('ceftazidime_avibactam',30,{regimenConfirmed:true}).lines.join(' '),/0,94 г q12/);
+  assert.match(dose('ceftazidime_avibactam',15,{regimenConfirmed:true}).lines.join(' '),/0,94 г q24/);
+  assert.match(dose('ceftazidime_avibactam',5,{regimenConfirmed:true}).lines.join(' '),/0,94 г q48/);
 });
 
 test('ertapenem supports standard 1g q24 only',()=>{
-  assert.match(dose('ertapenem',30.1).lines.join(' '),/1 г q24/);
-  assert.match(dose('ertapenem',30).lines.join(' '),/500 мг q24/);
+  assert.match(dose('ertapenem',30.1,{regimen:'1000_q24'}).lines.join(' '),/1 г q24/);
+  assert.match(dose('ertapenem',30,{regimen:'1000_q24'}).lines.join(' '),/500 мг q24/);
   assert.equal(dose('ertapenem',20,{regimen:'1000_q12'}).kind,'manual');
 });
 
