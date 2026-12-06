@@ -160,7 +160,7 @@
     const choices = isCommunity
       ? [{value:"I",label:"Тип I"},{value:"II",label:"Тип II"}]
       : [{value:"IIIa",label:"Тип IIIa"},{value:"IIIb",label:"Тип IIIb"}];
-    let body = '<div class="alert">Автоматическая классификация невозможна: часть факторов неизвестна или попадает на границу, не определённую в СКАТ. Выберите тип после клинической оценки.</div><div class="choices">';
+    let body = '<div class="alert">' + esc(state.manualReason || "Автоматическая классификация невозможна: часть факторов неизвестна или попадает на границу, не определённую в СКАТ.") + " Выберите тип после клинической оценки.</div><div class=\"choices\">";
     choices.forEach((x) => {
       body += choiceButton(x.label,"manual-group",x.value);
     });
