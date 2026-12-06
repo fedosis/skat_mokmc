@@ -5,6 +5,8 @@ const vm = require('node:vm');
 const path = require('node:path');
 const Engine = require('../engine.js');
 const model = require('../data/decision-tree-v1.json');
+const renalData = require('../data/renal-dosing-v1.json');
+const RenalDoseEngine = require('../renal-engine.js');
 const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
 async function createApp() {
@@ -31,8 +33,8 @@ async function createApp() {
   };
   const context = {
     document,
-    window: { ABXEngine: Engine },
-    fetch: async () => ({ ok: true, json: async () => model }),
+    window: { ABXEngine: Engine, RenalDoseEngine },
+    fetch: async url => ({ ok: true, json: async () => String(url).includes('renal-dosing') ? renalData : model }),
     alert: message => alerts.push(message)
   };
   vm.runInNewContext(source, context, { filename: 'app.js' });
@@ -50,7 +52,14 @@ async function createApp() {
     }
   };
   const number = (id, value) => { document.getElementById(id).value = String(value); };
-  return { app, click, check, radio, number, alerts };
+  const select = (id, value, fire = false) => {
+    document.getElementById(id).value = value;
+    if (fire && handlers['app:change']) {
+      const input = { id, value, getAttribute: () => null };
+      handlers['app:change']({ target: input });
+    }
+  };
+  return { app, click, check, radio, number, select, alerts };
 }
 
 test('mobile UI loads and displays all five entry localizations', async () => {
@@ -100,4 +109,41 @@ test('nosocomial MRSA risk selected during stratification is reused for LRT add-
   ui.radio('candida-confirm','no');
   ui.click('candida-next');
   assert.match(ui.app.innerHTML,/Линезолид/);
+});
+
+
+test('renal dose calculator is reachable from result and calculates CrCl plus a supported regimen', async () => {
+  const ui = await createApp();
+  ui.click('localization','UTI');
+  ui.click('setting','community');
+  ui.check('community-reviewed');
+  ui.click('community-next');
+  ui.radio('uti-form','cystitis',true);
+  assert.match(ui.app.innerHTML,/Нитрофуран/);
+  ui.click('renal-open');
+  assert.match(ui.app.innerHTML,/КК и коррекция дозы/);
+  ui.select('renal-drug','ceftazidime_avibactam',true);
+  ui.select('renal-sex','male');
+  ui.select('renal-creatinine-unit','umol');
+  ui.number('renal-age',60);
+  ui.number('renal-weight',70);
+  ui.number('renal-creatinine',88.4);
+  ui.check('renal-stable');
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/77\.8 мл\/мин/);
+  assert.match(ui.app.innerHTML,/2,5 г q8 ч/);
+});
+
+test('renal calculator refuses unstable creatinine before displaying a dose', async () => {
+  const ui = await createApp();
+  ui.click('renal-open');
+  ui.select('renal-drug','doxycycline',true);
+  ui.select('renal-sex','male');
+  ui.select('renal-creatinine-unit','umol');
+  ui.number('renal-age',60);
+  ui.number('renal-weight',70);
+  ui.number('renal-creatinine',88.4);
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/Автоматический расчёт запрещён/);
+  assert.doesNotMatch(ui.app.innerHTML,/Коррекция дозы по КК не требуется/);
 });
