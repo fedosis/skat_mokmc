@@ -80,20 +80,20 @@
         }
         addCard(cards, "Альтернативы", route.I.branches[2].options);
         if (a.anaerobic === true) {
-          addCard(cards, "Условное дополнение при необходимости анаэробного покрытия", ["Метронидазол"], "conditional");
+          addCard(cards, "Метронидазол ± к цефалоспориновым вариантам", ["Метронидазол"], "conditional");
+          notes.push("Метронидазол добавляется только к выбранному цефалоспориновому варианту; не переносить его автоматически на альтернативы цефалоспоринам.");
         }
       } else if (group === "II") {
-        const items = route.II.firstLine.slice();
+        addCard(cards, "Первая линия", route.II.firstLine);
         if (a.urosepsis === "yes") {
-          (route.II.conditional || []).forEach(x => items.push(...(x.options || [])));
+          (route.II.conditional || []).forEach(x => addCard(cards, "Дополнение при уросепсисе", x.options, "conditional"));
         }
-        addCard(cards, "Первая линия", items);
         if (a.shock === "yes") addCard(cards, "Вторая линия при септическом шоке", route.II.secondLineIfSepticShock);
         if (a.shock === "unknown" || a.urosepsis === "unknown") notes.push("Часть условий не установлена; условные препараты автоматически не добавлены.");
       } else if (group === "IIIa") {
         addCard(cards, "Основные варианты", route.IIIa.base);
-        if (a.sepUti === true) addCard(cards, "При инфекции мочевыводящих путей", ["Фосфомицин"], "conditional");
-        if (a.sepTige === true) addCard(cards, "При инфекции кожи/мягких тканей, абдоминальной инфекции или ИОХВ", ["Тигециклин"], "conditional");
+        if (a.sepUti === true) addCard(cards, "Дополнение к базовой схеме при инфекции мочевыводящих путей", ["Фосфомицин"], "conditional");
+        if (a.sepTige === true) addCard(cards, "Дополнение к базовой схеме при инфекции кожи/мягких тканей, абдоминальной инфекции или ИОХВ", ["Тигециклин"], "conditional");
       } else {
         addCard(cards, "Комбинированная терапия", route.IIIb.regimens);
       }
@@ -102,7 +102,7 @@
     if (localization === "IAI") {
       if (group === "IIIb") {
         addCard(cards, "Комбинированная терапия", r.regimens);
-        if (a.efaecium === "yes") addCard(cards, "При риске Enterococcus faecium", r.conditionalAddOn.options);
+        if (a.efaecium === "yes") addCard(cards, "Добавить к каждому выбранному режиму при риске Enterococcus faecium", r.conditionalAddOn.options, "conditional");
         if (a.efaecium === "unknown") notes.push("Риск Enterococcus faecium не установлен; линезолид автоматически не добавляется.");
       } else addCard(cards, "Варианты по СКАТ после локального фильтра", r.options);
     }
@@ -112,8 +112,8 @@
         addCard(cards, "Основные варианты", a.utiForm === "cystitis" ? r.cystitisOrUrethritis : r.other);
       } else if (group === "II") {
         const items = r.options.slice();
-        if (a.urosepsis === "yes") items.push("Фосфомицин — только при уросепсисе");
         addCard(cards, "Основные варианты", items);
+        if (a.urosepsis === "yes") addCard(cards, "Дополнение при уросепсисе", ["Фосфомицин"], "conditional");
         if (a.shock === "yes") addCard(cards, "Вторая линия при септическом шоке", ["Имипенем", "Меропенем", "Биапенем"]);
         if (a.urosepsis === "unknown" || a.shock === "unknown") notes.push("Неизвестные условия не считаются выполненными.");
       } else if (group === "IIIa") {
@@ -138,7 +138,7 @@
       } else if (group === "IIIa") {
         if (r.baseOptions) {
           addCard(cards, "Основные варианты", r.baseOptions);
-          addCard(cards, "Возможные дополнения (±)", r.optionalAddOns, "conditional");
+          addCard(cards, "Возможные дополнения (± к базовой схеме)", r.optionalAddOns, "conditional");
         } else addCard(cards, "Варианты", r.options);
       } else addCard(cards, "Комбинированная терапия", r.regimens);
     }
@@ -163,7 +163,7 @@
         addCard(cards, "Вторая линия", r.secondLine);
       } else {
         addCard(cards, "Комбинированная терапия", r.regimens);
-        if (a.mrsa === "yes") addCard(cards, "Дополнение при риске MRSA", r.MRSAAddOn);
+        if (a.mrsa === "yes") addCard(cards, "Добавить к выбранному режиму при риске MRSA", r.MRSAAddOn, "conditional");
         if (a.mrsa === "unknown") notes.push("Факторы риска MRSA не оценены; линезолид автоматически не добавляется.");
       }
     }
