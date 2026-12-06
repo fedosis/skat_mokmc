@@ -20,11 +20,11 @@
     '<label class="choice"><input type="checkbox" id="' + esc(id) + '"><span>' + esc(label) +
     (detail ? "<small>" + esc(detail) + "</small>" : "") + "</span></label>";
 
-  function radioGroup(id, label, options) {
+  function radioGroup(id, label, options, auto) {
     let html = '<fieldset class="field"><legend>' + esc(label) + '</legend><div class="choices">';
     for (const o of options) {
       html += '<label class="choice"><input type="radio" name="' + esc(id) + '" value="' + esc(o.value) +
-        '"><span>' + esc(o.label) + (o.detail ? '<small>' + esc(o.detail) + '</small>' : '') + '</span></label>';
+        '"' + (auto ? ' data-auto="true"' : '') + '><span>' + esc(o.label) + (o.detail ? '<small>' + esc(o.detail) + '</small>' : '') + '</span></label>';
     }
     return html + '</div></fieldset>';
   }
@@ -37,8 +37,11 @@
   function back() { if (!history.length) return reset(); state.screen = history.pop(); render(); }
   function reset() { history = []; state = {screen:"home", answers:{}}; render(); }
   function stepNumber() {
-    const order = ["home", "setting", "community", "nosocomial", "manualGroup", "local", "candida", "result"];
-    return "Шаг " + (Math.max(0, order.indexOf(state.screen)) + 1) + " из " + order.length;
+    if (state.screen === "home") return "Локализация";
+    if (["setting", "community", "nosocomial", "manualGroup"].includes(state.screen)) return "Стратификация";
+    if (["local", "candida"].includes(state.screen)) return "Клинические уточнения";
+    if (state.screen === "result") return "Результат";
+    return "";
   }
   function renderHome() {
     let body = '<div class="choices">';
@@ -110,15 +113,15 @@
         checkbox("sep-uti", "Инфекция мочевыводящих путей — фосфомицин") +
         checkbox("sep-tige", "Инфекция кожи/мягких тканей, абдоминальная инфекция или ИОХВ — тигециклин") + '</div>';
     } else if (loc === "UTI" && (group === "I" || group === "IIIa")) {
-      body += radioGroup("uti-form", "Форма инфекции", [{value:"other",label:"Пиелонефрит / осложнённая инфекция / другая форма"},{value:"cystitis",label:"Цистит или уретрит без пиелонефрита и системной инфекции"}]);
+      body += radioGroup("uti-form", "Форма инфекции", [{value:"other",label:"Пиелонефрит / осложнённая инфекция / другая форма"},{value:"cystitis",label:"Цистит или уретрит без пиелонефрита и системной инфекции"}], true);
     } else if (loc === "UTI" && group === "II") {
       body += radioGroup("urosepsis", "Есть уросепсис?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
       body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
     } else if (loc === "SSTI" && (group === "I" || group === "II")) {
-      body += radioGroup("ssti-form", "Клиническая форма", [{value:"general",label:"Инфекция кожи/мягких тканей без рожи и некротического процесса"},{value:"erysipelas",label:"Рожа"},{value:"necrotizing",label:"Некротическая инфекция"}]);
+      body += radioGroup("ssti-form", "Клиническая форма", [{value:"general",label:"Инфекция кожи/мягких тканей без рожи и некротического процесса"},{value:"erysipelas",label:"Рожа"},{value:"necrotizing",label:"Некротическая инфекция"}], group === "II");
       if (group === "I") body += radioGroup("beta-allergy", "Аллергия на бета-лактамы?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
     } else if (loc === "LRT" && (group === "I" || group === "II")) {
-      body += radioGroup("pneumonia-severity", "Тяжесть внебольничной пневмонии", [{value:"nonsevere",label:"Нетяжёлое течение"},{value:"severe",label:"Тяжёлое течение"}]);
+      body += radioGroup("pneumonia-severity", "Тяжесть внебольничной пневмонии", [{value:"nonsevere",label:"Нетяжёлое течение"},{value:"severe",label:"Тяжёлое течение"}], group === "I");
       if (group === "II") body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
     } else if (loc === "LRT" && group === "IIIb") {
       const selectedMrsa = state.answers.mrsaRiskFactors || [];
@@ -130,10 +133,15 @@
         body += '<div class="alert">Факторы риска MRSA при стратификации не выявлены.</div>';
       }
     } else if (loc === "IAI" && group === "IIIb") {
-      body += radioGroup("efaecium", "Есть риск Enterococcus faecium?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
+      body += radioGroup("efaecium", "Есть риск Enterococcus faecium?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}], true);
     }
-    panel("Уточнение локализационной ветви", "Ответьте на вопросы выбранной ветви СКАТ.", body,
-      button("Назад", "back") + button("Показать варианты", "local-next", null, true), stepNumber());
+    const autoScreen =
+      (loc === "UTI" && (group === "I" || group === "IIIa")) ||
+      (loc === "SSTI" && group === "II") ||
+      (loc === "LRT" && group === "I") ||
+      (loc === "IAI" && group === "IIIb");
+    panel("Уточнение локализационной ветви", "Ответьте на вопрос выбранной ветви СКАТ.", body,
+      button("Назад", "back") + (autoScreen ? "" : button("Показать варианты", "local-next", null, true)), stepNumber());
   }
   function renderCandida() {
     const c = model.commonPostRoute.invasiveCandida;
@@ -186,6 +194,18 @@
     for (let i=0;i<length;i++) if (checked(prefix + i)) out.push(values[i]);
     return out;
   }
+  function enterRoute() {
+    const loc = state.localization, group = state.group;
+    const needsLocal =
+      (loc === "SEP" && ["I","II","IIIa"].includes(group)) ||
+      (loc === "UTI" && ["I","II","IIIa"].includes(group)) ||
+      (loc === "SSTI" && ["I","II"].includes(group)) ||
+      (loc === "LRT" && ["I","II"].includes(group)) ||
+      (loc === "IAI" && group === "IIIb");
+    if (needsLocal) go("local");
+    else if (group === "IIIb") go("candida");
+    else go("result");
+  }
   function handleCommunityNext() {
     const factors = model.stratification.community.factors;
     const risks = selectedCheckboxes("community-risk-", factors.length, factors.map(x => x.value));
@@ -198,7 +218,7 @@
     const result = window.ABXEngine.classifyCommunity({risks, pneumococcusRisk:pneumo, localization:state.localization, unknown, reviewed});
     if (result.manual) { state.manualReason = result.reason; go("manualGroup"); return; }
     state.group = result.group;
-    go("local");
+    enterRoute();
   }
   function handleNosocomialNext() {
     const priorABT = radioValue("prior-abt");
@@ -223,7 +243,7 @@
     state.answers.mrsa = mrsa.length ? "yes" : (unknown ? "unknown" : "no");
     if (result.manual) { state.manualReason = result.reason; go("manualGroup"); return; }
     state.group = result.group;
-    go("local");
+    enterRoute();
   }
   function handleLocalNext() {
     const a = state.answers;
@@ -257,6 +277,23 @@
     if (state.answers.candidaConfirm === "yes" && !state.answers.candidaState) { alert("Укажите клиническое состояние для выбора локально допустимого препарата."); return; }
     go("result");
   }
+  app.addEventListener("change", event => {
+    const input = event.target;
+    if (!input || input.getAttribute("data-auto") !== "true") return;
+    if (state.localization === "UTI" && (state.group === "I" || state.group === "IIIa") && input.name === "uti-form") {
+      state.answers.utiForm = input.value;
+      go("result");
+    } else if (state.localization === "SSTI" && state.group === "II" && input.name === "ssti-form") {
+      state.answers.sstiForm = input.value;
+      go("result");
+    } else if (state.localization === "LRT" && state.group === "I" && input.name === "pneumonia-severity") {
+      state.answers.pneumoniaSeverity = input.value;
+      go("result");
+    } else if (state.localization === "IAI" && state.group === "IIIb" && input.name === "efaecium") {
+      state.answers.efaecium = input.value;
+      go("candida");
+    }
+  });
   app.addEventListener("click", event => {
     const target = event.target.closest("[data-action]"); if (!target) return;
     const action = target.getAttribute("data-action"), value = target.getAttribute("data-value");
@@ -267,7 +304,7 @@
     if (action === "setting") { state.setting = value; return go(value === "community" ? "community" : "nosocomial"); }
     if (action === "community-next") return handleCommunityNext();
     if (action === "nosocomial-next") return handleNosocomialNext();
-    if (action === "manual-group") { state.group = value; return go("local"); }
+    if (action === "manual-group") { state.group = value; return enterRoute(); }
     if (action === "local-next") return handleLocalNext();
     if (action === "candida-next") return handleCandidaNext();
   });
