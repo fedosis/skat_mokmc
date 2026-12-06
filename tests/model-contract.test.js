@@ -44,6 +44,10 @@ test('SEP-I anaerobic coverage is an actual conditional component',()=>{
  assert.ok(result.cards.some(x=>x.items.includes('Метронидазол')));
 });
 
+test('LRT-II preserves SKAT operator for high-dose ceftriaxone',()=>{
+ assert.ok(model.routes.LRT.II.nonsevere.includes('Цефтриаксон 4 г/сут'));
+ assert.ok(!model.routes.LRT.II.nonsevere.some(x=>x.startsWith('Цефтриаксон')&&x.includes('±')));
+});
 test('community thresholds and nosocomial risk domains are explicit',()=>{
  assert.match(model.stratification.community.factors[0].label,/более 1 суток/);
  assert.match(model.stratification.community.factors[1].label,/более 2 дней/);
