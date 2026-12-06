@@ -109,12 +109,10 @@ test('SSTI-II necrotizing infection returns combinations, not a flat list', () =
   assert.ok(!items(result).includes('Цефепим/сульбактам'));
 });
 
-test('SSTI-IIIa separates base drugs, optional linezolid, and standalone tigecycline', () => {
+test('SSTI-IIIa separates base drugs from all SKAT/local optional add-ons', () => {
   const result=Engine.getRecommendations(model,'SSTI','IIIa',{});
   assert.deepEqual(card(result,'Основные варианты').items,['Цефепим/сульбактам','Имипенем','Меропенем']);
-  assert.deepEqual(card(result,'Дополнение ± к базовой схеме').items,['Линезолид']);
-  assert.deepEqual(card(result,'Отдельный вариант по СКАТ').items,['Тигециклин']);
-  assert.ok(!items(result).includes('Ванкомицин'));
+  assert.deepEqual(card(result,'Дополнение ± к базовой схеме').items,['Линезолид','Ванкомицин','Тигециклин']);
 });
 
 test('LRT-I and II select severity branches; septic shock is conditional', () => {
