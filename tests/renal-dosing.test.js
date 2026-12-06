@@ -119,7 +119,7 @@ test('ceftriaxone caps daily dose below 10 without inventing a replacement sched
   assert.match(dose('ceftriaxone',10,{regimenConfirmed:true}).lines.join(' '),/коррекция обычно не требуется/i);
   const low=dose('ceftriaxone',9.9,{regimenConfirmed:true});
   assert.match(low.lines.join(' '),/не более 2 г\/сут/);
-  assert.ok(low.warnings.some(x=>x.includes('4 г/сут')));
+  assert.ok(low.lines.some(x=>x.includes('4 г/сут')));
 });
 
 test('cefepime uses exact source base-regimen columns and thresholds',()=>{
