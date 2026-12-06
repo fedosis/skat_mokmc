@@ -2,6 +2,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const model=require('../data/decision-tree-v1.json');
 const Engine=require('../engine.js');
+const renalData=require('../data/renal-dosing-v1.json');
+const Renal=require('../renal-engine.js');
 const fs=require('node:fs');
 const path=require('node:path');
 const locations=['SEP','IAI','UTI','SSTI','LRT'];
@@ -83,4 +85,16 @@ test('app JavaScript parses and HTML loads the engine before the UI',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  assert.ok(html.indexOf('engine.js') < html.indexOf('app.js'));
  assert.match(appSource,/window\.ABXEngine\.getRecommendations/);
+});
+
+
+test('renal dose model covers 36 drugs and preserves agreed automation classes',()=>{
+ assert.equal(renalData.drugs.length,36);
+ assert.deepEqual(renalData.statusCounts,{automatic:21,conditional:7,manual:7,blocked:1});
+ assert.equal(renalData.source.calculation,'Cockcroft–Gault');
+ assert.equal(renalData.source.outputUnit,'мл/мин, абсолютный КК');
+ assert.equal(typeof Renal.calculateCockcroftGault,'function');
+ assert.equal(typeof Renal.calculateDose,'function');
+ assert.ok(renalData.globalRules.some(x=>x.includes('нестабильном креатинине')));
+ assert.ok(renalData.globalRules.some(x=>x.includes('ЗПТ')));
 });
