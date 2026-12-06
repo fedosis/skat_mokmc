@@ -1,6 +1,6 @@
 ABX Navigator — автоматическая проверка маршрутов, модели и UI
 
-Последняя проверенная ревизия: ожидает завершения GitHub Actions после исправления двух пересечений IIIa.
+Последняя проверенная ревизия: f88f26654f136d7e563d0955e9d209d7b20c60ec
 Дата: 2026-12-06
 
 {
@@ -31,10 +31,11 @@ ABX Navigator — автоматическая проверка маршруто
   "automated_tests": {
     "runner": "node --test tests/*.test.js",
     "node": "22",
-    "expected_passed": 32,
-    "expected_failed": 0,
-    "latest_run": "PENDING"
+    "passed": 33,
+    "failed": 0,
+    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47645245304"
   },
+  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47645244251",
   "clinical_validation": "NOT_PERFORMED",
   "dose_validation": "NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
