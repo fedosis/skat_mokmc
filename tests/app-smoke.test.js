@@ -129,6 +129,7 @@ test('renal dose calculator is reachable from result and calculates CrCl plus a 
   ui.number('renal-weight',70);
   ui.number('renal-creatinine',88.4);
   ui.check('renal-stable');
+  ui.check('renal-regimen-confirm');
   ui.click('renal-calc');
   assert.match(ui.app.innerHTML,/77\.8 мл\/мин/);
   assert.match(ui.app.innerHTML,/2,5 г q8 ч/);
