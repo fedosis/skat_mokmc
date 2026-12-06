@@ -301,6 +301,7 @@
       if (g === "IIIb") {
         cards.push({title:"Комбинированная терапия",items:group.regimens});
         if (state.answers.efaecium === "yes") cards.push({title:"При риске Enterococcus faecium",items:["Линезолид"]});
+        if (state.answers.efaecium === "unknown") notes.push("Риск Enterococcus faecium не установлен; линезолид автоматически не добавляется.");
       } else {
         cards.push({title:"Варианты по СКАТ после локального фильтра",items:group.options});
       }
@@ -326,7 +327,9 @@
     if (state.localization === "SSTI") {
       if (g === "I") {
         const form = state.answers.sstiForm || "general";
-        if (state.answers.betaAllergy === "yes") {
+        if (state.answers.betaAllergy === "unknown") {
+          notes.push("Аллергологический анамнез не уточнён. До его проверки не показываем бета-лактамные схемы.");
+        } else if (state.answers.betaAllergy === "yes") {
           if (form === "necrotizing") {
             notes.push("Сочетание некротической инфекции и аллергии на бета-лактамы не имеет готовой отфильтрованной схемы в этой модели; требуется клиническое решение.");
           } else {
@@ -356,6 +359,8 @@
           title:state.answers.pneumoniaSeverity === "severe" ? "Тяжёлое течение" : "Нетяжёлое течение",
           items:state.answers.pneumoniaSeverity === "severe" ? route.II.severe : route.II.nonsevere
         });
+        if (state.answers.pneumoniaSeverity === "nonsevere" && route.II.note) notes.push(route.II.note);
+        if (state.answers.shock === "unknown") notes.push("Статус септического шока не установлен; условную вторую линию не добавляем.");
         if (state.answers.shock === "yes") {
           notes.push("Септический шок: общие рекомендации СКАТ указывают карбапенемы 2-й группы как вторую линию, но локализационная таблица СКАТ не определяет комбинацию. Требуется клиническое подтверждение.");
           cards.push({title:"Дополнительная ветвь — требует клинического подтверждения",items:route.II.septicShock.options});
@@ -368,6 +373,7 @@
       if (g === "IIIb") {
         cards.push({title:"Комбинированная терапия",items:route.IIIb.regimens});
         if (state.answers.mrsa === "yes") cards.push({title:"Дополнение при риске MRSA",items:route.IIIb.MRSAAddOn});
+        if (state.answers.mrsa === "unknown") notes.push("Факторы риска MRSA не оценены; линезолид автоматически не добавляется.");
       }
     }
 
