@@ -28,7 +28,9 @@
     "Моксифлоксацин":"moxifloxacin",
     "Полимиксин B":"polymyxin_b",
     "Полимиксин":"polymyxin_b",
-    "Сульбактам":"sulbactam",
+    "Сульбактам":"not-listed:sulbactam-standalone",
+    "Клавулановая кислота":"not-listed:clavulanate-standalone",
+    "Клавуланат":"not-listed:clavulanate-standalone",
     "Тигециклин":"tigecycline",
     "Цефазолин":"cefazolin",
     "Цефотаксим":"cefotaxime",
@@ -56,12 +58,38 @@
   const respiratoryFqs = ["levofloxacin","moxifloxacin"];
 
   const drug = (id,key,optional) => ({type:"drug",id,key:key||id,optional:!!optional});
-  const choice = (key,label,options,optional) => ({type:"choice",key,label,options,optional:!!optional});
+  const choice = (key,label,options,optional,defaultValue) => ({
+    type:"choice",key,label,options,optional:!!optional,
+    ...(defaultValue ? {defaultValue} : {})
+  });
+  const combination = (key,label,parts,optional) => ({type:"combination",key,label,parts,optional:!!optional});
   const unresolved = (key,label,note,optional) => ({type:"unresolved",key,label,note,optional:!!optional});
+
+  const fixedPairs = {
+    "ампициллин + сульбактам":"ampicillin_sulbactam",
+    "амоксициллин + клавулановая кислота":"amoxicillin_clavulanate",
+    "амоксициллин + клавуланат":"amoxicillin_clavulanate",
+    "цефотаксим + сульбактам":"cefotaxime_sulbactam",
+    "цефепим + сульбактам":"cefepime_sulbactam",
+    "цефоперазон + сульбактам":"cefoperazone_sulbactam"
+  };
+
+  function parseCombinationPair(first,second,key,optional) {
+    const normalized = String(first).trim().toLowerCase() + " + " + String(second).trim().toLowerCase();
+    if (fixedPairs[normalized]) return drug(fixedPairs[normalized],fixedPairs[normalized],optional);
+    const antibioticId = aliases[String(first).trim()];
+    if (/^сульбактам$/i.test(String(second).trim()) && antibioticId && !antibioticId.startsWith("not-listed:")) {
+      return combination(key,String(first).trim() + "/" + String(second).trim(),[antibioticId,"sulbactam"],optional);
+    }
+    return unresolved(key,String(first).trim() + "/" + String(second).trim(),
+      "В приложении № 4 нет отдельной дозировочной строки для этой фиксированной комбинации. Она рассматривается как единая комбинация; дозу нельзя собирать по аналогии из двух самостоятельных назначений.",optional);
+  }
 
   function parsePart(raw, key, optional) {
     const part = String(raw||"").trim().replace(/[.,;]$/,"");
     if (!part) return null;
+    const slashPair = part.match(/^(.+?)\s*\/\s*(сульбактам|клавулановая кислота|клавуланат)$/i);
+    if (slashPair) return parseCombinationPair(slashPair[1],slashPair[2],key,optional);
     if (/макролид/i.test(part) && /респираторн.*фторхинолон/i.test(part)) {
       return choice(key,"Макролид или респираторный фторхинолон",macrolides.concat(respiratoryFqs),optional);
     }
@@ -112,9 +140,15 @@
       drug("ceftaroline"),
       choice("macrolide","Макролид",macrolides)
     ],
+    "Цефотаксим ± сульбактам": [
+      choice("cefotaxime_or_sulbactam","Вариант цефотаксима",["cefotaxime","cefotaxime_sulbactam"],false,"cefotaxime")
+    ],
+    "Цефепим ± сульбактам": [
+      choice("cefepime_or_sulbactam","Вариант цефепима",["cefepime","cefepime_sulbactam"],false,"cefepime")
+    ],
     "Цефтриаксон 4 г/сут ± сульбактам": [
-      drug("ceftriaxone"),
-      drug("sulbactam","sulbactam",true)
+      unresolved("ceftriaxone_sulbactam","Цефтриаксон ± сульбактам",
+        "В приложении № 4 нет отдельной дозировочной строки для фиксированной комбинации цефтриаксона с сульбактамом. Не разделять её на два независимо выбираемых антибиотика и не выводить комбинированную дозу автоматически.")
     ],
     "Респираторный фторхинолон ± бета-лактам (левофлоксацин или моксифлоксацин)": [
       choice("respiratory_fq","Респираторный фторхинолон",respiratoryFqs),
@@ -140,10 +174,18 @@
     const components = [];
     let index = 0;
     const addParts = (source, optional) => {
-      source.split(/\s+\+\s+/).forEach(part=>{
-        const parsed = parsePart(part,"component_"+(++index),optional);
+      const tokens = source.split(/\s+\+\s+/);
+      for (let i=0;i<tokens.length;i++) {
+        const first = tokens[i].trim();
+        const second = tokens[i+1] && tokens[i+1].trim();
+        if (second && /^(сульбактам|клавулановая кислота|клавуланат)$/i.test(second)) {
+          components.push(parseCombinationPair(first,second,"component_"+(++index),optional));
+          i++;
+          continue;
+        }
+        const parsed = parsePart(first,"component_"+(++index),optional);
         if (parsed) components.push(parsed);
-      });
+      }
     };
     addParts(parts[0],false);
     if (parts.length>1) addParts(parts.slice(1).join(" ± "),true);
@@ -168,6 +210,8 @@
       const id=getComponentDrugId(component,selections);
       if (component.type==="unresolved") {
         out.push({component,id:null,unresolved:true});
+      } else if (component.type==="combination") {
+        out.push({component,parts:component.parts.map(partId=>({id:partId,drug:null}))});
       } else if (component.optional && !id) {
         continue;
       } else if (id) {
