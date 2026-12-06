@@ -78,7 +78,7 @@ test('SEP-I anaerobic checkbox adds metronidazole to the final result', async ()
   ui.check('sep-anaerobic');
   ui.click('local-next');
   assert.match(ui.app.innerHTML,/Метронидазол/);
-  assert.match(ui.app.innerHTML,/Условное дополнение при необходимости анаэробного покрытия/);
+  assert.match(ui.app.innerHTML,/Метронидазол ± к цефалоспориновым вариантам/);
 });
 
 test('nosocomial MRSA risk selected during stratification is reused for LRT add-on', async () => {
