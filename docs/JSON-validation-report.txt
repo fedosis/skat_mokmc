@@ -1,6 +1,6 @@
 ABX Navigator — автоматическая проверка маршрутов, модели и UI
 
-Последняя проверенная ревизия: f88f26654f136d7e563d0955e9d209d7b20c60ec
+Последняя проверенная ревизия: bf0437583374e9b4885ec672da4ef687ee0d2e8f
 Дата: 2026-12-06
 
 {
@@ -31,15 +31,15 @@ ABX Navigator — автоматическая проверка маршруто
   "automated_tests": {
     "runner": "node --test tests/*.test.js",
     "node": "22",
-    "passed": 33,
+    "passed": 60,
     "failed": 0,
-    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47645245304"
+    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47710342654"
   },
-  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47645244251",
+  "GitHub_Pages_deployment": "PENDING — https://github.com/fedosis/skat_mokmc/actions/runs/47710342098",
   "clinical_validation": "NOT_PERFORMED",
   "dose_validation": "NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
-  "result": "SOURCE_INTERSECTION_CORRECTED — AUTOMATED TEST RUN PENDING"
+  "result": "ROUTE_TESTS_PASS — RENAL_DOSING_MODULE_IMPLEMENTED — CLINICAL_VALIDATION_PENDING"
 }
 
 ## Corrections confirmed by direct comparison with source pages
@@ -55,4 +55,14 @@ ABX Navigator — автоматическая проверка маршруто
 
 ## Limitations
 
-Automated tests verify implemented branching and the model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Doses are intentionally hidden. Supporting calculators (sepsis/shock criteria, pneumonia severity scales), pregnancy/allergy screening and renal dose adjustment remain pending. The site has been built and deployed by GitHub Pages; a manual test on a physical phone has not yet been completed.
+Automated tests verify implemented branching and the model contract; they do not prove clinical correctness. Clinical review of every route and dose table remains outstanding. Renal dose module is implemented for 36 medicines (21 automatic, 7 conditional, 7 manual/TDM, 1 blocked) and tested separately. Clinical validation of all route and dose rules remains outstanding. Supporting calculators (sepsis/shock criteria, pneumonia severity scales) and pregnancy/allergy screening remain pending. A manual test on a physical phone has not yet been completed. The site has been built and deployed by GitHub Pages; a manual test on a physical phone has not yet been completed.
+
+
+## Renal dosing module
+
+- `data/renal-dosing-v1.json`: 36 source-derived medication entries and status classes.
+- `renal-engine.js`: Cockcroft–Gault, dose rules, regimen confirmation and safety guards.
+- `docs/renal-dose-logic-v1.md`: human-readable summary of supported dose tables, manual branches and unresolved conflicts.
+- Global guards: stable creatinine required; OPP/unstable creatinine and dialysis/ZPT block automatic calculation; clinician selects the mass used for Cockcroft–Gault.
+- Test suite: 60 passed, 0 failed (Node.js 22).
+- Clinical validation of dose rules: NOT PERFORMED.
