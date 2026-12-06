@@ -121,8 +121,14 @@
       body += radioGroup("pneumonia-severity", "Тяжесть внебольничной пневмонии", [{value:"nonsevere",label:"Нетяжёлое течение"},{value:"severe",label:"Тяжёлое течение"}]);
       if (group === "II") body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
     } else if (loc === "LRT" && group === "IIIb") {
-      body += '<p><strong>Факторы риска MRSA по СКАТ:</strong></p><ul>' + model.stratification.nosocomial.mrsaFactors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
-      body += radioGroup("mrsa", "Есть хотя бы один фактор риска MRSA?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
+      const selectedMrsa = state.answers.mrsaRiskFactors || [];
+      if (selectedMrsa.length) {
+        body += '<div class="alert">Отмеченные факторы риска MRSA:<ul>' + selectedMrsa.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>Линезолид будет добавлен как условный компонент по СКАТ.</div>';
+      } else if (state.answers.mrsa === "unknown") {
+        body += '<div class="alert">Статус факторов риска MRSA неизвестен. Линезолид автоматически не добавляется.</div>';
+      } else {
+        body += '<div class="alert">Факторы риска MRSA при стратификации не выявлены.</div>';
+      }
     } else if (loc === "IAI" && group === "IIIb") {
       body += radioGroup("efaecium", "Есть риск Enterococcus faecium?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
     }
@@ -211,8 +217,11 @@
     const result = window.ABXEngine.classifyNosocomial({
       priorABT, daysICU:Number(icuRaw), daysWard:Number(wardRaw), carbR, mrsa, pseudomonas, unknown, reviewed
     });
+    state.answers.carbR = carbR;
+    state.answers.mrsaRiskFactors = mrsa;
+    state.answers.pseudomonasRiskFactors = pseudomonas;
+    state.answers.mrsa = mrsa.length ? "yes" : (unknown ? "unknown" : "no");
     if (result.manual) { state.manualReason = result.reason; go("manualGroup"); return; }
-    state.answers.carbR = carbR; state.answers.mrsaRiskFactors = mrsa; state.answers.pseudomonasRiskFactors = pseudomonas;
     state.group = result.group;
     go("local");
   }
@@ -238,7 +247,6 @@
       a.pneumoniaSeverity = radioValue("pneumonia-severity"); if (!a.pneumoniaSeverity) { alert("Выберите тяжесть течения."); return; }
       if (state.group === "II") { a.shock = radioValue("shock"); if (!a.shock) { alert("Укажите наличие септического шока."); return; } }
     }
-    if (state.localization === "LRT" && state.group === "IIIb") { a.mrsa = radioValue("mrsa"); if (!a.mrsa) { alert("Укажите статус факторов риска MRSA."); return; } }
     if (state.localization === "IAI" && state.group === "IIIb") { a.efaecium = radioValue("efaecium"); if (!a.efaecium) { alert("Укажите наличие риска Enterococcus faecium."); return; } }
     if (state.group === "IIIb") go("candida"); else go("result");
   }
