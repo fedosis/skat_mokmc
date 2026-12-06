@@ -61,11 +61,12 @@ async function createApp() {
   const select = (id, value, fire = false) => {
     document.getElementById(id).value = value;
     if (fire && handlers['app:change']) {
-      const key = id.startsWith('scheme-regimen-') ? id.slice('scheme-regimen-'.length) : '';
+      const regimenKey = id.startsWith('scheme-regimen-') ? id.slice('scheme-regimen-'.length) : '';
+      const choiceKey = id.startsWith('scheme-choice-') ? id.slice('scheme-choice-'.length) : '';
       const input = {
         id, value,
-        hasAttribute: attr => attr === 'data-scheme-regimen' && !!key,
-        getAttribute: attr => attr === 'data-scheme-regimen' ? key : null
+        hasAttribute: attr => (attr === 'data-scheme-regimen' && !!regimenKey) || (attr === 'data-scheme-choice' && !!choiceKey),
+        getAttribute: attr => attr === 'data-scheme-regimen' ? regimenKey : attr === 'data-scheme-choice' ? choiceKey : null
       };
       handlers['app:change']({ target: input });
     }
@@ -222,4 +223,27 @@ test('conditional metronidazole is not offered with a non-cephalosporin alternat
   assert.match(ui.app.innerHTML,/Левофлоксацин/);
   assert.doesNotMatch(ui.app.innerHTML,/data-scheme-addon=/);
   assert.match(ui.app.innerHTML,/не применяется к выбранной альтернативе/);
+});
+
+
+test('± sulbactam displays a single selected regimen and switches to fixed-combination dose', async () => {
+  const ui = await createApp();
+  ui.click('localization','LRT');
+  ui.click('setting','community');
+  ui.check('community-unknown');
+  ui.click('community-next');
+  ui.click('manual-group','II');
+  ui.radio('pneumonia-severity','nonsevere');
+  ui.radio('shock','no');
+  ui.click('local-next');
+  assert.match(ui.app.innerHTML,/Цефотаксим ± сульбактам/);
+  ui.click('select-scheme','0|1');
+  assert.match(ui.app.innerHTML,/Выбранная схема и дозы/);
+  assert.match(ui.app.innerHTML,/2 г 3–4 раза в сутки с интервалом 6–8 часов/);
+  assert.match(ui.app.innerHTML,/Вариант цефотаксима/);
+  ui.select('scheme-choice-cefotaxime_or_sulbactam','cefotaxime_sulbactam',true);
+  assert.match(ui.app.innerHTML,/Цефотаксим\/сульбактам/);
+  assert.match(ui.app.innerHTML,/1,5–3 г 3–4 раза в сутки с интервалом 6–8 часов/);
+  assert.doesNotMatch(ui.app.innerHTML,/Сульбактам \(компонент комбинации\)/);
+  assert.doesNotMatch(ui.app.innerHTML,/2 г 3–4 раза в сутки с интервалом 6–8 часов/);
 });
