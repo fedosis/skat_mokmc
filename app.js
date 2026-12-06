@@ -40,7 +40,7 @@
   function go(screen) { history.push(state.screen); state.screen = screen; render(); }
   function back() { if (!history.length) return reset(); state.screen = history.pop(); render(); }
   function renalDefaults() {
-    return {drugId:"",sex:"male",age:"",weightKg:"",creatinine:"",creatinineUnit:"umol",stable:false,dialysis:false,maintenanceDoseMg:"",intervalHours:"8",dailyTmpMg:"",regimen:"",ratioConfirmed:false};
+    return {drugId:"",sex:"",age:"",weightKg:"",creatinine:"",creatinineUnit:"",stable:false,dialysis:false,maintenanceDoseMg:"",intervalHours:"",dailyTmpMg:"",regimen:"",regimenConfirmed:false,ratioConfirmed:false};
   }
   function reset() { history = []; state = {screen:"home", answers:{}, renalForm:renalDefaults()}; render(); }
   function stepNumber() {
@@ -190,13 +190,13 @@
     if (id === "aztreonam") {
       html += '<div class="field"><label for="renal-maintenance-mg">Исходная разовая поддерживающая доза, мг</label><input id="renal-maintenance-mg" type="number" min="0.1" step="any" inputmode="decimal" value="' + esc(form.maintenanceDoseMg) + '"></div>';
       html += '<div class="field"><label for="renal-interval-hours">Интервал исходной поддерживающей схемы</label><select id="renal-interval-hours">' +
-        renalOption("6","q6 ч",String(form.intervalHours)) + renalOption("8","q8 ч",String(form.intervalHours)) +
+        renalOption("","Выберите интервал",String(form.intervalHours)) + renalOption("6","q6 ч",String(form.intervalHours)) + renalOption("8","q8 ч",String(form.intervalHours)) +
         renalOption("12","q12 ч",String(form.intervalHours)) + renalOption("24","q24 ч",String(form.intervalHours)) + '</select></div>';
     } else if (id === "cotrimoxazole") {
       html += '<div class="field"><label for="renal-daily-tmp">Исходная суточная доза триметоприма, мг</label><input id="renal-daily-tmp" type="number" min="0.1" step="any" inputmode="decimal" value="' + esc(form.dailyTmpMg) + '"></div>';
     } else if (id === "levofloxacin") {
       html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
-        renalOption("500_q24","500 мг q24 ч",form.regimen) + renalOption("500_q12","500 мг q12 ч",form.regimen) + '</select></div>';
+        renalOption("","Выберите режим",form.regimen) + renalOption("500_q24","500 мг q24 ч",form.regimen) + renalOption("500_q12","500 мг q12 ч",form.regimen) + '</select></div>';
     } else if (id === "imipenem_cilastatin") {
       html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
         renalOption("","Выберите режим",form.regimen) + renalOption("500_q6","500 мг q6 ч",form.regimen) +
@@ -211,15 +211,32 @@
         renalOption("1000_q12","1 г q12 ч",form.regimen) + renalOption("2000_q12","2 г q12 ч",form.regimen) +
         renalOption("2000_q8","2 г q8 ч",form.regimen) + '</select></div>';
     } else if (id === "cefoperazone_sulbactam") {
-      html += '<div class="choices">' + checkboxState("renal-ratio-confirm","Подтверждаю соотношение цефоперазон/сульбактам 1:1",form.ratioConfirmed) + '</div>';
+      html += '<div class="choices">' + checkboxState("renal-ratio-confirm","Подтверждаю форму 1:1 и локальный исходный режим 4 г 2 раза/сут",form.ratioConfirmed) + '</div>';
     } else if (id === "ertapenem") {
       html += '<div class="field"><label for="renal-regimen">Исходный режим</label><select id="renal-regimen">' +
-        renalOption("1000_q24","1 г q24 ч — стандартный режим",form.regimen || "1000_q24") +
+        renalOption("","Выберите режим",form.regimen) +
+        renalOption("1000_q24","1 г q24 ч — стандартный режим",form.regimen) +
         renalOption("1000_q12","1 г q12 ч — локальный нестандартный режим",form.regimen) + '</select></div>';
+    } else if (id === "amoxicillin_clavulanate_iv") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю в/в форму 1,2 г (1000/200 мг)",form.regimenConfirmed) + '</div>';
+    } else if (id === "daptomycin") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходный режим 4–6 мг/кг q24 ч",form.regimenConfirmed) + '</div>';
+    } else if (id === "clarithromycin") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходный режим 500 мг q12 ч",form.regimenConfirmed) + '</div>';
+    } else if (id === "cefazolin") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю локальную разовую дозу 1 г",form.regimenConfirmed) + '</div>';
+    } else if (id === "cefotaxime") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходный режим 2 г q8 ч",form.regimenConfirmed) + '</div>';
     } else if (id === "ceftriaxone") {
-      html += '<div class="alert">Проверка ограничения рассчитана для локального режима 2 г q12 ч (4 г/сут). Для другой исходной схемы требуется ручная оценка.</div>';
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю локальный исходный режим 2 г q12 ч (4 г/сут)",form.regimenConfirmed) + '</div>';
     } else if (id === "cefotaxime_sulbactam") {
       html += '<div class="alert">Модуль покажет ограничения отдельных компонентов, но не будет автоматически пересобирать фиксированную комбинацию.</div>';
+    } else if (id === "ceftaroline") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю стандартный исходный режим 600 мг q12 ч",form.regimenConfirmed) + '</div>';
+    } else if (id === "ceftazidime") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю исходную локальную схему 2 г q8 ч",form.regimenConfirmed) + '</div>';
+    } else if (id === "ceftazidime_avibactam") {
+      html += '<div class="choices">' + checkboxState("renal-regimen-confirm","Подтверждаю стандартный исходный режим 2,5 г q8 ч (2 г/0,5 г)",form.regimenConfirmed) + '</div>';
     } else if (id === "colistimethate") {
       html += '<div class="alert">Автоматический расчёт отключён до утверждения правила выбора массы тела при ожирении.</div>';
     } else if (id === "ampicillin_sulbactam") {
@@ -248,11 +265,11 @@
       body += '<div class="scheme"><p class="line-label">Статус дозировочной базы</p><p>' + esc(drug.status === "automatic" ? "Автоматический режим для указанных в источнике условий" : drug.status === "conditional" ? "Условная автоматизация — только при соблюдении указанной формы/исходного режима" : drug.status === "blocked" ? "Заблокировано до разрешения противоречия" : "Требуется ручной подбор, ТЛМ или уточнение источника") + '</p><p>' + esc(drug.note) + '</p></div>';
     }
     body += '<div class="field-grid">';
-    body += '<div class="field"><label for="renal-sex">Пол для формулы</label><select id="renal-sex">' + renalOption("male","Мужской",form.sex) + renalOption("female","Женский",form.sex) + '</select></div>';
+    body += '<div class="field"><label for="renal-sex">Пол для формулы</label><select id="renal-sex">' + renalOption("","Выберите пол",form.sex) + renalOption("male","Мужской",form.sex) + renalOption("female","Женский",form.sex) + '</select></div>';
     body += '<div class="field"><label for="renal-age">Возраст, лет</label><input id="renal-age" type="number" min="18" max="120" step="1" inputmode="numeric" value="' + esc(form.age) + '"></div>';
     body += '<div class="field"><label for="renal-weight">Масса для Cockcroft–Gault, кг</label><input id="renal-weight" type="number" min="1" max="400" step="any" inputmode="decimal" value="' + esc(form.weightKg) + '"></div>';
     body += '<div class="field"><label for="renal-creatinine">Креатинин</label><input id="renal-creatinine" type="number" min="0.01" step="any" inputmode="decimal" value="' + esc(form.creatinine) + '"></div>';
-    body += '<div class="field"><label for="renal-creatinine-unit">Единицы креатинина</label><select id="renal-creatinine-unit">' + renalOption("umol","мкмоль/л",form.creatinineUnit) + renalOption("mgdl","мг/дл",form.creatinineUnit) + '</select></div>';
+    body += '<div class="field"><label for="renal-creatinine-unit">Единицы креатинина</label><select id="renal-creatinine-unit">' + renalOption("","Выберите единицы",form.creatinineUnit) + renalOption("umol","мкмоль/л",form.creatinineUnit) + renalOption("mgdl","мг/дл",form.creatinineUnit) + '</select></div>';
     body += '</div>';
     body += '<div class="choices">' + checkboxState("renal-stable","Креатинин стабилен; нет ОПП/динамического изменения",form.stable) +
       checkboxState("renal-dialysis","Пациент получает диализ или другую ЗПТ",form.dialysis) + '</div>';
@@ -279,6 +296,7 @@
     if (val("renal-daily-tmp") !== undefined) f.dailyTmpMg = val("renal-daily-tmp");
     if (val("renal-regimen") !== undefined) f.regimen = val("renal-regimen");
     if (document.getElementById("renal-ratio-confirm")) f.ratioConfirmed = isChecked("renal-ratio-confirm");
+    if (document.getElementById("renal-regimen-confirm")) f.regimenConfirmed = isChecked("renal-regimen-confirm");
     return f;
   }
   function renderRenalResult() {
