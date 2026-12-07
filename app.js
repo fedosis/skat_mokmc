@@ -480,6 +480,7 @@
         result.title = rewrite(result.title);
         result.lines = (result.lines || []).map(rewrite);
         result.warnings = (result.warnings || []).map(rewrite);
+        result.warnings.push("Пороговые значения применены к " + metric.label + " (" + metric.unit + ") согласно привязке инструкции препарата.");
       }
       if (metric.approximate) {
         if (result.kind === "automatic") result.kind = "conditional";
