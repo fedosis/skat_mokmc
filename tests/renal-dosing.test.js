@@ -206,3 +206,39 @@ test('known kidney function: absolute, indexed with BSA, and explicit approximat
  assert.equal(f({...base,metric:'crcl',value:''}).ok,false);
  assert.equal(f({...base,metric:'crcl',value:-1}).ok,false);
 });
+
+
+test('MDRD-4 IDMS is calculated independently alongside Cockcroft-Gault',()=>{
+ const cg=RenalDoseEngine.calculateCockcroftGault({sex:'male',age:60,weightKg:70,creatinine:88.4,creatinineUnit:'umol',stable:true,dialysis:false});
+ const egfr=RenalDoseEngine.calculateMDRD({sex:'male',age:60,creatinine:88.4,creatinineUnit:'umol',stable:true,dialysis:false});
+ assert.equal(cg.ok,true);
+ assert.equal(egfr.ok,true);
+ assert.equal(cg.egfrMdrd.displayEGFR,egfr.displayEGFR);
+ assert.equal(egfr.unit,'мл/мин/1,73 м²');
+ assert.equal(egfr.formula,'MDRD-4 (IDMS, без расового коэффициента)');
+ assert.ok(Math.abs(egfr.egfr-(175*Math.pow(1,-1.154)*Math.pow(60,-0.203)))<0.001);
+ const female=RenalDoseEngine.calculateMDRD({sex:'female',age:60,creatinine:1,creatinineUnit:'mgdl',stable:true,dialysis:false});
+ assert.ok(Math.abs(female.egfr-egfr.egfr*0.742)<0.001);
+});
+
+test('MDRD optionally reports absolute eGFR after BSA de-indexing',()=>{
+ const x=RenalDoseEngine.calculateMDRD({sex:'male',age:60,creatinine:1,creatinineUnit:'mgdl',stable:true,dialysis:false,bsa:1.2});
+ assert.ok(Math.abs(x.egfrAbsolute-x.egfr*1.2/1.73)<0.001);
+ assert.equal(x.unit,'мл/мин/1,73 м²');
+ assert.ok(x.displayEGFRAbsolute>0);
+});
+
+test('renal metric routing uses only the equation and units assigned to each drug source',()=>{
+ const kidney={crcl:42,egfrMdrd:{egfr:35,egfrAbsolute:24}};
+ assert.equal(RenalDoseEngine.selectRenalMetric({renalBasis:'crcl_absolute'},kidney).value,42);
+ assert.equal(RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},kidney).value,35);
+ assert.equal(RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_absolute_mdrd'},kidney).value,24);
+ assert.equal(RenalDoseEngine.selectRenalMetric({renalBasis:'unresolved_indexed_units'},kidney).ok,false);
+ assert.equal(RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},{crcl:42}).ok,false);
+});
+
+test('MDRD is blocked for unstable creatinine and dialysis',()=>{
+ const base={sex:'male',age:60,creatinine:1,creatinineUnit:'mgdl'};
+ assert.equal(RenalDoseEngine.calculateMDRD({...base,stable:false,dialysis:false}).ok,false);
+ assert.equal(RenalDoseEngine.calculateMDRD({...base,stable:true,dialysis:true}).ok,false);
+});
