@@ -266,7 +266,7 @@ test('± sulbactam displays a single selected regimen and switches to fixed-comb
 });
 
 
-test('direct indexed eGFR shortcut returns to the same regimen without patient demographics', async () => {
+test('direct indexed eGFR is accepted without confirmation and used 1:1 for CrCl-based dosing', async () => {
   const ui=await createApp();
   await reachCommunityUtiOther(ui);
   ui.click('select-scheme','0|2');
@@ -276,13 +276,11 @@ test('direct indexed eGFR shortcut returns to the same regimen without patient d
   assert.match(ui.app.innerHTML,/Ввести готовый КК \/ СКФ/);
   ui.select('renal-metric','egfr_indexed');
   ui.number('renal-known',25);
-  ui.click('renal-calc');
-  assert.match(ui.app.innerHTML,/Подтвердите использование индексированной СКФ/);
-  ui.check('renal-approximate');
+  assert.doesNotMatch(ui.app.innerHTML,/renal-approximate|Использовать индексированную СКФ как приближение/);
   ui.click('renal-calc');
   assert.match(ui.app.innerHTML,/Введённая индексированная СКФ: 25 мл\/мин\/1,73 м²/);
   assert.match(ui.app.innerHTML,/Затем 250 мг q24 ч/);
-  assert.match(ui.app.innerHTML,/Условная коррекция по КК/);
+  assert.match(ui.app.innerHTML,/использовано значение Введённая индексированная СКФ вместо КК Cockcroft–Gault по правилу 1:1/);
 });
 
 
