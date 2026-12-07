@@ -41,7 +41,7 @@
   function go(screen) { history.push(state.screen); state.screen = screen; render(); }
   function back() { if (!history.length) return reset(); state.screen = history.pop(); render(); }
   function renalDefaults() {
-    return {method:"cg",metric:"egfr_indexed",knownValue:"",approximateConfirmed:false,sex:"",age:"",weightKg:"",creatinine:""};
+    return {method:"cg",metric:"egfr_indexed",knownValue:"",sex:"",age:"",weightKg:"",creatinine:""};
   }
   function reset() { history = []; state = {screen:"home", answers:{}, renalForm:renalDefaults()}; render(); }
   function stepNumber() {
@@ -344,11 +344,9 @@
   function captureRenalForm() {
     const f = state.renalForm || (state.renalForm = renalDefaults());
     const val = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
-    const isChecked = id => { const el = document.getElementById(id); return !!(el && el.checked); };
     if (f.method === "direct") {
       f.metric = val("renal-metric") || f.metric;
       f.knownValue = val("renal-known") ?? "";
-      f.approximateConfirmed = isChecked("renal-approximate");
     } else {
       if (val("renal-sex") !== undefined) f.sex = val("renal-sex");
       if (val("renal-age") !== undefined) f.age = val("renal-age");
@@ -371,9 +369,6 @@
         renalOption("egfr_absolute","Абсолютная СКФ, мл/мин",form.metric) +
         renalOption("crcl","КК, мл/мин",form.metric) + '</select></div>';
       body += '<div class="field"><label for="renal-known">Значение КК / СКФ</label><input id="renal-known" type="number" min="0" step="any" inputmode="decimal" value="' + esc(form.knownValue) + '"></div></div>';
-      if (form.metric === "egfr_indexed") {
-        body += '<div class="choices">' + checkboxState("renal-approximate","Использовать индексированную СКФ как приближение КК",form.approximateConfirmed) + '</div>';
-      }
     } else {
       body += '<div class="field-grid">';
       body += '<div class="field"><label for="renal-sex">Пол</label><select id="renal-sex">' + renalOption("", "Выберите пол", form.sex) + renalOption("male", "Мужской", form.sex) + renalOption("female", "Женский", form.sex) + '</select></div>';
@@ -479,16 +474,19 @@
         return;
       }
       const result = window.RenalDoseEngine.calculateDose(renalData,entry.renalId,metric.value,options);
-      if (metric.basis === "egfr_indexed_mdrd" || metric.basis === "egfr_absolute_mdrd") {
+      if ((metric.basis === "egfr_indexed_mdrd" || metric.basis === "egfr_absolute_mdrd") &&
+          !metric.approximate && metric.sourceLabel.includes("СКФ MDRD")) {
         const rewrite = value => String(value).replace(/КК/g,"СКФ MDRD");
         result.title = rewrite(result.title);
         result.lines = (result.lines || []).map(rewrite);
         result.warnings = (result.warnings || []).map(rewrite);
-        result.warnings.push("Пороговые значения применены к СКФ MDRD в " + metric.unit + " согласно привязке инструкции препарата.");
       }
-      if (state.renalCrcl && state.renalCrcl.egfr && (result.kind === "automatic" || result.kind === "conditional")) {
-        result.kind = "conditional";
-        result.warnings = (result.warnings || []).concat("Расчёт по СКФ вместо КК условный; при близости к порогу дозировки уточните КК.");
+      if (metric.approximate) {
+        if (result.kind === "automatic") result.kind = "conditional";
+        result.warnings = (result.warnings || []).concat(
+          "Для первичной коррекции дозы использовано значение " + metric.sourceLabel +
+          " вместо " + metric.label + " по правилу 1:1. Результат приближённый."
+        );
       }
       adjustments[component.key] = result;
     });
@@ -733,7 +731,7 @@
     if (action === "renal-calc") {
       const form = captureRenalForm();
       const crcl = form.method === "direct" ? window.RenalDoseEngine.acceptKnownRenalFunction({
-        metric:form.metric,value:form.knownValue,approximateConfirmed:form.approximateConfirmed,
+        metric:form.metric,value:form.knownValue,
         stable:true,dialysis:false
       }) : window.RenalDoseEngine.calculateCockcroftGault({
         sex:form.sex, age:Number(form.age), weightKg:Number(form.weightKg),
