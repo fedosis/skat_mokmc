@@ -148,7 +148,7 @@ test('selecting a regimen opens its standard local dose, then CrCl recalculation
   assert.match(ui.app.innerHTML,/500 мг 1–2 раза в сутки с интервалом 12–24 часа/);
   ui.select('scheme-regimen-levofloxacin','500_q24',true);
   ui.click('renal-open');
-  assert.match(ui.app.innerHTML,/Пересчёт доз по клиренсу креатинина/);
+  assert.match(ui.app.innerHTML,/Пересчёт доз по КК \/ СКФ/);
   ui.select('renal-sex','male');
   ui.select('renal-creatinine-unit','umol');
   ui.number('renal-age',60);
@@ -186,7 +186,7 @@ test('renal calculation refuses unstable creatinine and stays on the calculation
   ui.number('renal-creatinine',88.4);
   ui.click('renal-calc');
   assert.match(ui.app.innerHTML,/Автоматический расчёт запрещён/);
-  assert.match(ui.app.innerHTML,/Пересчёт доз по клиренсу креатинина/);
+  assert.match(ui.app.innerHTML,/Пересчёт доз по КК \/ СКФ/);
   assert.doesNotMatch(ui.app.innerHTML,/КК Cockcroft–Gault:/);
 });
 
