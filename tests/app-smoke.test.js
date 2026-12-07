@@ -49,7 +49,12 @@ async function createApp() {
     const target = { getAttribute: name => name === 'data-action' ? action : name === 'data-value' ? value : null };
     handlers['app:click']({ target: { closest: () => target } });
   };
-  const check = (id, value = true) => { document.getElementById(id).checked = value; };
+  const check = (id, value = true) => {
+    document.getElementById(id).checked = value;
+    if (["renal-stable","renal-dialysis"].includes(id) && handlers["app:change"]) {
+      handlers["app:change"]({ target: { id } });
+    }
+  };
   const radio = (name, value, auto = false) => {
     radios.set(name, { value });
     if (auto && handlers['app:change']) {
@@ -61,6 +66,10 @@ async function createApp() {
   const select = (id, value, fire = false) => {
     document.getElementById(id).value = value;
     if (fire && handlers['app:change']) {
+      if (id === 'renal-metric') {
+        handlers['app:change']({ target: { id } });
+        return;
+      }
       const regimenKey = id.startsWith('scheme-regimen-') ? id.slice('scheme-regimen-'.length) : '';
       const choiceKey = id.startsWith('scheme-choice-') ? id.slice('scheme-choice-'.length) : '';
       const input = {
@@ -139,6 +148,22 @@ test('nosocomial MRSA risk selected during stratification is reused for LRT add-
   assert.match(ui.app.innerHTML,/Линезолид/);
 });
 
+test('renal form uses SI creatinine and highlights unstable creatinine or dialysis', async () => {
+  const ui = await createApp();
+  await reachCommunityUtiOther(ui);
+  ui.click('select-scheme','0|2');
+  ui.select('scheme-regimen-levofloxacin','500_q24',true);
+  ui.click('renal-open');
+  assert.match(ui.app.innerHTML,/Креатинин, мкмоль\/л/);
+  assert.doesNotMatch(ui.app.innerHTML,/renal-creatinine-unit|renal-bsa/);
+  assert.match(ui.app.innerHTML,/renal-limit-warning/);
+  assert.match(ui.app.innerHTML,/Нестабильный креатинин: пересчёт по КК\/СКФ не применяется/);
+  ui.check('renal-stable');
+  assert.doesNotMatch(ui.app.innerHTML,/Нестабильный креатинин: пересчёт/);
+  ui.check('renal-dialysis');
+  assert.match(ui.app.innerHTML,/Диализ \/ ЗПТ: пересчёт по КК\/СКФ не применяется/);
+});
+
 test('selecting a regimen opens its standard local dose, then CrCl recalculation returns to the same regimen', async () => {
   const ui = await createApp();
   await reachCommunityUtiOther(ui);
@@ -150,7 +175,6 @@ test('selecting a regimen opens its standard local dose, then CrCl recalculation
   ui.click('renal-open');
   assert.match(ui.app.innerHTML,/Пересчёт доз по КК \/ СКФ/);
   ui.select('renal-sex','male');
-  ui.select('renal-creatinine-unit','umol');
   ui.number('renal-age',60);
   ui.number('renal-weight',70);
   ui.number('renal-creatinine',265);
@@ -180,7 +204,6 @@ test('renal calculation refuses unstable creatinine and stays on the calculation
   ui.select('scheme-regimen-levofloxacin','500_q24',true);
   ui.click('renal-open');
   ui.select('renal-sex','male');
-  ui.select('renal-creatinine-unit','umol');
   ui.number('renal-age',60);
   ui.number('renal-weight',70);
   ui.number('renal-creatinine',88.4);
@@ -261,7 +284,7 @@ test('direct indexed eGFR shortcut returns to the same regimen without patient d
   ui.number('renal-known',25);
   ui.check('renal-stable');
   ui.click('renal-calc');
-  assert.match(ui.app.innerHTML,/подтвердите приближение/);
+  assert.match(ui.app.innerHTML,/Подтвердите использование индексированной СКФ/);
   ui.check('renal-approximate');
   ui.click('renal-calc');
   assert.match(ui.app.innerHTML,/Введённая индексированная СКФ: 25 мл\/мин\/1,73 м²/);
@@ -269,24 +292,8 @@ test('direct indexed eGFR shortcut returns to the same regimen without patient d
   assert.match(ui.app.innerHTML,/Условная коррекция по КК/);
 });
 
-test('direct indexed eGFR with BSA is converted before the existing dose rule', async () => {
-  const ui=await createApp();
-  await reachCommunityUtiOther(ui);
-  ui.click('select-scheme','0|2');
-  ui.select('scheme-regimen-levofloxacin','500_q24',true);
-  ui.click('renal-open');
-  ui.click('renal-method','direct');
-  ui.select('renal-metric','egfr_indexed');
-  ui.number('renal-known',25);
-  ui.number('renal-bsa',1.2);
-  ui.check('renal-stable');
-  ui.click('renal-calc');
-  assert.match(ui.app.innerHTML,/Абсолютная СКФ: 17.3 мл\/мин/);
-  assert.match(ui.app.innerHTML,/Затем 125 мг q24 ч/);
-});
 
-
-test('Cockcroft-Gault calculation displays parallel MDRD estimate and optional absolute eGFR', async()=>{
+test('Cockcroft-Gault displays absolute CrCl and indexed MDRD without BSA or unit selector', async()=>{
  const ui=await createApp();
  await reachCommunityUtiOther(ui);
  ui.click('select-scheme','0|2');
@@ -296,12 +303,11 @@ test('Cockcroft-Gault calculation displays parallel MDRD estimate and optional a
  ui.number('renal-age',60);
  ui.number('renal-weight',70);
  ui.number('renal-creatinine',88.4);
- ui.select('renal-creatinine-unit','umol');
- ui.number('renal-bsa',1.2);
  ui.check('renal-stable');
+ assert.doesNotMatch(ui.app.innerHTML,/renal-bsa|renal-creatinine-unit/);
  ui.click('renal-calc');
  assert.match(ui.app.innerHTML,/КК Cockcroft–Gault:/);
  assert.match(ui.app.innerHTML,/СКФ MDRD:/);
- assert.match(ui.app.innerHTML,/Абсолютная СКФ MDRD:/);
+ assert.doesNotMatch(ui.app.innerHTML,/Абсолютная СКФ MDRD:/);
  assert.match(ui.app.innerHTML,/мл\/мин\/1,73 м²/);
 });
