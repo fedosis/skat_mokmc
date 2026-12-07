@@ -2,7 +2,7 @@
   "use strict";
   const app = document.getElementById("app");
   const homeBtn = document.getElementById("homeBtn");
-  const DATA_URL = "data/decision-tree-v1.json?v=20261207-4";
+  const DATA_URL = "data/decision-tree-v1.json?v=20261207-5";
   let model = null;
   let renalData = null;
   let localDoseData = null;
@@ -265,10 +265,18 @@
     let body = '<div class="scheme"><p class="line-label">Выбранный вариант</p><h3>' + esc(selected.cardTitle) + '</h3><p>' + esc(selected.item) + '</p></div>';
     if (definition.note) body += '<div class="alert">' + esc(definition.note) + '</div>';
     if (state.renalCrcl) {
-      const label = state.renalCrcl.metric ? state.renalCrcl.formula : "КК Cockcroft–Gault";
-      body += '<div class="alert alert-success"><strong>' + esc(label) + ': ' + esc(state.renalCrcl.displayCrCl) +
-        ' мл/мин.</strong> Ниже показан результат коррекции для каждого компонента, для которого в проекте есть применимое правило.</div>';
-      if (state.renalCrcl.egfr) body += '<div class="alert">' + esc(state.renalCrcl.note) + '</div>';
+      if (state.renalCrcl.egfrMdrd) {
+        body += '<div class="alert alert-success"><p><strong>КК Cockcroft–Gault: ' + esc(state.renalCrcl.displayCrCl) + ' мл/мин.</strong></p>' +
+          '<p><strong>СКФ MDRD: ' + esc(state.renalCrcl.egfrMdrd.displayEGFR) + ' мл/мин/1,73 м².</strong></p>' +
+          (state.renalCrcl.egfrMdrd.displayEGFRAbsolute != null ? '<p>Абсолютная СКФ MDRD: ' + esc(state.renalCrcl.egfrMdrd.displayEGFRAbsolute) + ' мл/мин.</p>' : '') +
+          '</div><p class="hint">Показатели рассчитываются независимо. Для каждого антибиотика применяется только метод и единицы, предусмотренные его инструкцией. MDRD предполагает стандартизованный креатинин.</p>';
+      } else {
+        const label = state.renalCrcl.formula || "КК Cockcroft–Gault";
+        const unit = state.renalCrcl.unit || "мл/мин";
+        body += '<div class="alert alert-success"><strong>' + esc(label) + ': ' + esc(state.renalCrcl.displayCrCl) +
+          ' ' + esc(unit) + '.</strong> Ниже показан результат коррекции для каждого компонента, для которого в проекте есть применимое правило.</div>';
+        if (state.renalCrcl.egfr) body += '<div class="alert">' + esc(state.renalCrcl.note) + '</div>';
+      }
     } else {
       body += '<p class="hint">Стандартные дозы приведены для взрослых с сохранной функцией почек.</p>';
     }
@@ -351,6 +359,7 @@
       if (val("renal-weight") !== undefined) f.weightKg = val("renal-weight");
       if (val("renal-creatinine") !== undefined) f.creatinine = val("renal-creatinine");
       if (val("renal-creatinine-unit") !== undefined) f.creatinineUnit = val("renal-creatinine-unit");
+      f.bsa = val("renal-bsa") ?? "";
     }
     f.stable = isChecked("renal-stable");
     f.dialysis = isChecked("renal-dialysis");
@@ -380,6 +389,7 @@
     body += '<div class="field"><label for="renal-weight">Масса для Cockcroft–Gault, кг</label><input id="renal-weight" type="number" min="1" max="400" step="any" inputmode="decimal" value="' + esc(form.weightKg) + '"></div>';
     body += '<div class="field"><label for="renal-creatinine">Креатинин</label><input id="renal-creatinine" type="number" min="0.01" step="any" inputmode="decimal" value="' + esc(form.creatinine) + '"></div>';
     body += '<div class="field"><label for="renal-creatinine-unit">Единицы креатинина</label><select id="renal-creatinine-unit">' + renalOption("", "Выберите единицы", form.creatinineUnit) + renalOption("umol", "мкмоль/л", form.creatinineUnit) + renalOption("mgdl", "мг/дл", form.creatinineUnit) + '</select></div>';
+    body += '<div class="field"><label for="renal-bsa">Площадь поверхности тела, м² (необязательно)</label><input id="renal-bsa" type="number" min="0.01" step="any" inputmode="decimal" value="' + esc(form.bsa || "") + '"></div>';
     body += '</div>';
     }
     body += '<div class="choices">' + checkboxState("renal-stable", "Креатинин стабилен; нет ОПП/динамического изменения", form.stable) +
@@ -430,7 +440,7 @@
     return {active,missing};
   }
 
-  function calculateSchemeRenalAdjustments(crcl) {
+  function calculateSchemeRenalAdjustments(kidneyFunction) {
     const definition = selectedSchemeDefinition();
     const active = activeSchemeComponents(definition);
     const adjustments = {};
@@ -475,7 +485,20 @@
         adjustments[component.key] = {kind:"manual",title:"Уточните КК для колистиметата натрия",lines:["Для этого препарата приближённая подстановка СКФ не используется."],warnings:["Требуется индивидуальный подбор режима."]};
         return;
       }
-      const result = window.RenalDoseEngine.calculateDose(renalData,entry.renalId,crcl,options);
+      const renalDrug = renalData.drugs.find(x => x.id === entry.renalId);
+      const metric = window.RenalDoseEngine.selectRenalMetric(renalDrug,kidneyFunction);
+      if (!metric.ok) {
+        adjustments[component.key] = {kind:"manual",title:"Показатель для этой инструкции не рассчитан",lines:[metric.error],warnings:[]};
+        return;
+      }
+      const result = window.RenalDoseEngine.calculateDose(renalData,entry.renalId,metric.value,options);
+      if (metric.basis === "egfr_indexed_mdrd" || metric.basis === "egfr_absolute_mdrd") {
+        const rewrite = value => String(value).replace(/КК/g,"СКФ MDRD");
+        result.title = rewrite(result.title);
+        result.lines = (result.lines || []).map(rewrite);
+        result.warnings = (result.warnings || []).map(rewrite);
+        result.warnings.push("Пороговые значения применены к СКФ MDRD в " + metric.unit + " согласно привязке инструкции препарата.");
+      }
       if (state.renalCrcl && state.renalCrcl.egfr && (result.kind === "automatic" || result.kind === "conditional")) {
         result.kind = "conditional";
         result.warnings = (result.warnings || []).concat("Расчёт по СКФ вместо КК условный; при близости к порогу дозировки уточните КК.");
@@ -727,7 +750,7 @@
       });
       if (!crcl.ok) { state.renalError = crcl.error; return render(); }
       state.renalCrcl = crcl;
-      state.renalAdjustments = calculateSchemeRenalAdjustments(crcl.crcl);
+      state.renalAdjustments = calculateSchemeRenalAdjustments(crcl);
       state.renalError = "";
       state.screen = "scheme";
       if (history.length && history[history.length-1] === "scheme") history.pop();
@@ -737,8 +760,8 @@
   homeBtn.addEventListener("click", reset);
   Promise.all([
     fetch(DATA_URL).then(response => { if (!response.ok) throw new Error("decision-tree: HTTP " + response.status); return response.json(); }),
-    fetch("data/renal-dosing-v1.json?v=20261207-4").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
-    fetch("data/local-standard-doses-v1.json?v=20261207-4").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
+    fetch("data/renal-dosing-v1.json?v=20261207-5").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
+    fetch("data/local-standard-doses-v1.json?v=20261207-5").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
   ]).then(([json,doses,localDoses]) => { model = json; renalData = doses; localDoseData = localDoses; reset(); })
     .catch(error => { app.innerHTML = '<div class="panel"><h2>Не удалось загрузить данные</h2><p class="hint">Проверьте доступность дерева решений и локальной дозировочной базы.</p><div class="alert alert-danger">' + esc(error.message) + '</div></div>'; });
 })();
