@@ -97,10 +97,12 @@
     };
     if (x.bsa != null && String(x.bsa).trim() !== "") {
       const bsa=Number(x.bsa);
-      if (!Number.isFinite(bsa) || bsa<=0) return fail("bsa","Площадь поверхности тела должна быть положительным числом.");
-      result.bsa=bsa;
-      result.egfrAbsolute=egfr*bsa/1.73;
-      result.displayEGFRAbsolute=round(result.egfrAbsolute,1);
+      if (!Number.isFinite(bsa) || bsa<=0) result.bsaError="Площадь поверхности тела должна быть положительным числом; абсолютная СКФ не рассчитана.";
+      else {
+        result.bsa=bsa;
+        result.egfrAbsolute=egfr*bsa/1.73;
+        result.displayEGFRAbsolute=round(result.egfrAbsolute,1);
+      }
     }
     return result;
   }
