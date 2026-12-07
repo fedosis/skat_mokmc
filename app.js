@@ -2,7 +2,7 @@
   "use strict";
   const app = document.getElementById("app");
   const homeBtn = document.getElementById("homeBtn");
-  const DATA_URL = "data/decision-tree-v1.json?v=20261207-6";
+  const DATA_URL = "data/decision-tree-v1.json?v=20261207-7";
   let model = null;
   let renalData = null;
   let localDoseData = null;
@@ -270,7 +270,7 @@
           '<p><strong>СКФ MDRD: ' + esc(state.renalCrcl.egfrMdrd.displayEGFR) + ' мл/мин/1,73 м².</strong></p>' +
           (state.renalCrcl.egfrMdrd.displayEGFRAbsolute != null ? '<p>Абсолютная СКФ MDRD: ' + esc(state.renalCrcl.egfrMdrd.displayEGFRAbsolute) + ' мл/мин.</p>' : '') +
           (state.renalCrcl.egfrMdrd.bsaError ? '<p class="hint">' + esc(state.renalCrcl.egfrMdrd.bsaError) + '</p>' : '') +
-          '</div><p class="hint">Показатели рассчитываются независимо. Для каждого антибиотика применяется только метод и единицы, предусмотренные его инструкцией. MDRD предполагает стандартизованный креатинин.</p>';
+          '</div><p class="hint">Показатели рассчитываются независимо. MDRD — старая формула и менее точна при высокой СКФ; используйте её для дозирования только если источник конкретного препарата опирается на MDRD/индексированную СКФ. Предполагается стандартизованный креатинин.</p>';
       } else {
         const label = state.renalCrcl.formula || "КК Cockcroft–Gault";
         const unit = state.renalCrcl.unit || "мл/мин";
@@ -761,8 +761,8 @@
   homeBtn.addEventListener("click", reset);
   Promise.all([
     fetch(DATA_URL).then(response => { if (!response.ok) throw new Error("decision-tree: HTTP " + response.status); return response.json(); }),
-    fetch("data/renal-dosing-v1.json?v=20261207-6").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
-    fetch("data/local-standard-doses-v1.json?v=20261207-6").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
+    fetch("data/renal-dosing-v1.json?v=20261207-7").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
+    fetch("data/local-standard-doses-v1.json?v=20261207-7").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
   ]).then(([json,doses,localDoses]) => { model = json; renalData = doses; localDoseData = localDoses; reset(); })
     .catch(error => { app.innerHTML = '<div class="panel"><h2>Не удалось загрузить данные</h2><p class="hint">Проверьте доступность дерева решений и локальной дозировочной базы.</p><div class="alert alert-danger">' + esc(error.message) + '</div></div>'; });
 })();
