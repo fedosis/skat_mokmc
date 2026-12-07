@@ -51,9 +51,6 @@ async function createApp() {
   };
   const check = (id, value = true) => {
     document.getElementById(id).checked = value;
-    if (["renal-stable","renal-dialysis"].includes(id) && handlers["app:change"]) {
-      handlers["app:change"]({ target: { id } });
-    }
   };
   const radio = (name, value, auto = false) => {
     radios.set(name, { value });
@@ -148,7 +145,7 @@ test('nosocomial MRSA risk selected during stratification is reused for LRT add-
   assert.match(ui.app.innerHTML,/Линезолид/);
 });
 
-test('renal form uses SI creatinine and highlights unstable creatinine or dialysis', async () => {
+test('renal form uses SI creatinine and shows a fixed limitation notice without status checkboxes', async () => {
   const ui = await createApp();
   await reachCommunityUtiOther(ui);
   ui.click('select-scheme','0|2');
@@ -156,12 +153,9 @@ test('renal form uses SI creatinine and highlights unstable creatinine or dialys
   ui.click('renal-open');
   assert.match(ui.app.innerHTML,/Креатинин, мкмоль\/л/);
   assert.doesNotMatch(ui.app.innerHTML,/renal-creatinine-unit|renal-bsa/);
+  assert.doesNotMatch(ui.app.innerHTML,/Креатинин стабилен|Программный диализ/);
   assert.match(ui.app.innerHTML,/renal-limit-warning/);
-  assert.match(ui.app.innerHTML,/Нестабильный креатинин: пересчёт по КК\/СКФ не применяется/);
-  ui.check('renal-stable');
-  assert.doesNotMatch(ui.app.innerHTML,/Нестабильный креатинин: пересчёт/);
-  ui.check('renal-dialysis');
-  assert.match(ui.app.innerHTML,/Диализ \/ ЗПТ: пересчёт по КК\/СКФ не применяется/);
+  assert.match(ui.app.innerHTML,/Пересчёт по КК\/СКФ не применяется при нестабильном креатинине и диализе\/ЗПТ/);
 });
 
 test('selecting a regimen opens its standard local dose, then CrCl recalculation returns to the same regimen', async () => {
@@ -178,7 +172,6 @@ test('selecting a regimen opens its standard local dose, then CrCl recalculation
   ui.number('renal-age',60);
   ui.number('renal-weight',70);
   ui.number('renal-creatinine',265);
-  ui.check('renal-stable');
   ui.click('renal-calc');
   assert.match(ui.app.innerHTML,/Выбранная схема и дозы/);
   assert.match(ui.app.innerHTML,/25\.9 мл\/мин/);
@@ -197,7 +190,7 @@ test('standard dose is shown even when renal correction is not supported', async
   assert.match(ui.app.innerHTML,/Приложение № 4 приказа МОКМЦ № 575, стр\. 21/);
 });
 
-test('renal calculation refuses unstable creatinine and stays on the calculation page', async () => {
+test('renal calculation proceeds without status checkboxes while keeping the limitation notice visible', async () => {
   const ui = await createApp();
   await reachCommunityUtiOther(ui);
   ui.click('select-scheme','0|2');
@@ -207,10 +200,11 @@ test('renal calculation refuses unstable creatinine and stays on the calculation
   ui.number('renal-age',60);
   ui.number('renal-weight',70);
   ui.number('renal-creatinine',88.4);
+  assert.doesNotMatch(ui.app.innerHTML,/Креатинин стабилен|Программный диализ/);
+  assert.match(ui.app.innerHTML,/Пересчёт по КК\/СКФ не применяется при нестабильном креатинине и диализе\/ЗПТ/);
   ui.click('renal-calc');
-  assert.match(ui.app.innerHTML,/Автоматический расчёт запрещён/);
-  assert.match(ui.app.innerHTML,/Пересчёт доз по КК \/ СКФ/);
-  assert.doesNotMatch(ui.app.innerHTML,/КК Cockcroft–Gault:/);
+  assert.match(ui.app.innerHTML,/Выбранная схема и дозы/);
+  assert.match(ui.app.innerHTML,/КК Cockcroft–Gault:/);
 });
 
 
@@ -282,7 +276,6 @@ test('direct indexed eGFR shortcut returns to the same regimen without patient d
   assert.match(ui.app.innerHTML,/Ввести готовый КК \/ СКФ/);
   ui.select('renal-metric','egfr_indexed');
   ui.number('renal-known',25);
-  ui.check('renal-stable');
   ui.click('renal-calc');
   assert.match(ui.app.innerHTML,/Подтвердите использование индексированной СКФ/);
   ui.check('renal-approximate');
@@ -303,7 +296,6 @@ test('Cockcroft-Gault displays absolute CrCl and indexed MDRD without BSA or uni
  ui.number('renal-age',60);
  ui.number('renal-weight',70);
  ui.number('renal-creatinine',88.4);
- ui.check('renal-stable');
  assert.doesNotMatch(ui.app.innerHTML,/renal-bsa|renal-creatinine-unit/);
  ui.click('renal-calc');
  assert.match(ui.app.innerHTML,/КК Cockcroft–Gault:/);
