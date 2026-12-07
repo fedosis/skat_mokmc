@@ -103,6 +103,7 @@ test('mobile radio and checkbox controls are excluded from full-width text-field
  assert.match(css,/\.choice input\{[^}]*width:18px;min-width:18px;max-width:18px/);
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  assert.match(html,/style\.css\?v=20261207-8/);
+ assert.match(html,/renal-engine\.js\?v=20261207-8/);
 });
 
 test('renal dose model covers 36 drugs and preserves agreed automation classes',()=>{
