@@ -187,3 +187,22 @@ test('fixed-base-regimen drugs require explicit confirmation or selection',()=>{
   assert.equal(dose('aztreonam',25,{maintenanceDoseMg:1000,intervalHours:8}).kind,'automatic');
   assert.equal(dose('ertapenem',25).kind,'manual');
 });
+
+
+test('known kidney function: absolute, indexed with BSA, and explicit approximation',()=>{
+ const mod = require('../renal-engine.js');
+ const f=mod.acceptKnownRenalFunction;
+ const base={stable:true,dialysis:false,value:35};
+ const abs=f({...base,metric:'egfr_absolute'});
+ assert.equal(abs.crcl,35);
+ assert.equal(abs.egfr,true);
+ assert.equal(f({...base,metric:'crcl'}).egfr,false);
+ assert.equal(f({...base,metric:'egfr_indexed',bsa:3.46}).crcl,70);
+ assert.equal(f({...base,metric:'egfr_indexed'}).ok,false);
+ assert.equal(f({...base,metric:'egfr_indexed',approximateConfirmed:true}).crcl,35);
+ assert.equal(f({...base,metric:'egfr_indexed',approximateConfirmed:true}).approximate,true);
+ assert.equal(f({...base,metric:'egfr_absolute',stable:false}).ok,false);
+ assert.equal(f({...base,metric:'crcl',dialysis:true}).ok,false);
+ assert.equal(f({...base,metric:'crcl',value:''}).ok,false);
+ assert.equal(f({...base,metric:'crcl',value:-1}).ok,false);
+});
