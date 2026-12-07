@@ -284,3 +284,24 @@ test('direct indexed eGFR with BSA is converted before the existing dose rule', 
   assert.match(ui.app.innerHTML,/Абсолютная СКФ: 17.3 мл\/мин/);
   assert.match(ui.app.innerHTML,/Затем 125 мг q24 ч/);
 });
+
+
+test('Cockcroft-Gault calculation displays parallel MDRD estimate and optional absolute eGFR', async()=>{
+ const ui=await createApp();
+ await reachCommunityUtiOther(ui);
+ ui.click('select-scheme','0|2');
+ ui.select('scheme-regimen-levofloxacin','500_q24',true);
+ ui.click('renal-open');
+ ui.select('renal-sex','male');
+ ui.number('renal-age',60);
+ ui.number('renal-weight',70);
+ ui.number('renal-creatinine',88.4);
+ ui.select('renal-creatinine-unit','umol');
+ ui.number('renal-bsa',1.2);
+ ui.check('renal-stable');
+ ui.click('renal-calc');
+ assert.match(ui.app.innerHTML,/КК Cockcroft–Gault:/);
+ assert.match(ui.app.innerHTML,/СКФ MDRD:/);
+ assert.match(ui.app.innerHTML,/Абсолютная СКФ MDRD:/);
+ assert.match(ui.app.innerHTML,/мл\/мин\/1,73 м²/);
+});
