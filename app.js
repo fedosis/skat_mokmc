@@ -2,7 +2,7 @@
   "use strict";
   const app = document.getElementById("app");
   const homeBtn = document.getElementById("homeBtn");
-  const DATA_URL = "data/decision-tree-v1.json?v=20261207-5";
+  const DATA_URL = "data/decision-tree-v1.json?v=20261207-6";
   let model = null;
   let renalData = null;
   let localDoseData = null;
@@ -269,6 +269,7 @@
         body += '<div class="alert alert-success"><p><strong>КК Cockcroft–Gault: ' + esc(state.renalCrcl.displayCrCl) + ' мл/мин.</strong></p>' +
           '<p><strong>СКФ MDRD: ' + esc(state.renalCrcl.egfrMdrd.displayEGFR) + ' мл/мин/1,73 м².</strong></p>' +
           (state.renalCrcl.egfrMdrd.displayEGFRAbsolute != null ? '<p>Абсолютная СКФ MDRD: ' + esc(state.renalCrcl.egfrMdrd.displayEGFRAbsolute) + ' мл/мин.</p>' : '') +
+          (state.renalCrcl.egfrMdrd.bsaError ? '<p class="hint">' + esc(state.renalCrcl.egfrMdrd.bsaError) + '</p>' : '') +
           '</div><p class="hint">Показатели рассчитываются независимо. Для каждого антибиотика применяется только метод и единицы, предусмотренные его инструкцией. MDRD предполагает стандартизованный креатинин.</p>';
       } else {
         const label = state.renalCrcl.formula || "КК Cockcroft–Gault";
@@ -370,7 +371,7 @@
     const form = state.renalForm || (state.renalForm = renalDefaults());
     const selected = state.selectedScheme;
     let body = '<div class="scheme"><p class="line-label">Выбранная схема</p><p>' + esc(selected ? selected.item : "") + '</p></div>';
-    body += '<div class="choices">' + button("Рассчитать КК", "renal-method", "cg", form.method === "cg") +
+    body += '<div class="choices">' + button("Рассчитать КК + СКФ", "renal-method", "cg", form.method === "cg") +
       button("Ввести готовый КК / СКФ", "renal-method", "direct", form.method === "direct") + '</div>';
     if (form.method === "direct") {
       body += '<div class="field-grid">';
@@ -397,7 +398,7 @@
     if (form.method === "cg") body += '<p class="hint">Массу для формулы выбирает врач. Калькулятор не определяет автоматически фактическую, идеальную или скорректированную массу.</p>';
     body += '<p class="hint">Коррекция при нестабильном креатинине и ЗПТ запрещена.</p>';
     if (state.renalError) body += '<div class="alert alert-danger" role="alert">' + esc(state.renalError) + '</div>';
-    panel("Пересчёт доз по клиренсу креатинина", "Введите параметры пациента. После расчёта вернётесь к дозам выбранной схемы.", body,
+    panel("Пересчёт доз по КК / СКФ", "Введите параметры пациента. После расчёта вернётесь к дозам выбранной схемы.", body,
       button("Назад к дозам", "back") + button("Рассчитать и вернуться к схеме", "renal-calc", null, true), "Коррекция по КК");
   }
 
@@ -760,8 +761,8 @@
   homeBtn.addEventListener("click", reset);
   Promise.all([
     fetch(DATA_URL).then(response => { if (!response.ok) throw new Error("decision-tree: HTTP " + response.status); return response.json(); }),
-    fetch("data/renal-dosing-v1.json?v=20261207-5").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
-    fetch("data/local-standard-doses-v1.json?v=20261207-5").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
+    fetch("data/renal-dosing-v1.json?v=20261207-6").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
+    fetch("data/local-standard-doses-v1.json?v=20261207-6").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
   ]).then(([json,doses,localDoses]) => { model = json; renalData = doses; localDoseData = localDoses; reset(); })
     .catch(error => { app.innerHTML = '<div class="panel"><h2>Не удалось загрузить данные</h2><p class="hint">Проверьте доступность дерева решений и локальной дозировочной базы.</p><div class="alert alert-danger">' + esc(error.message) + '</div></div>'; });
 })();
