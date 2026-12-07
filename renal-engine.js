@@ -58,16 +58,69 @@
     if (!Number.isFinite(crcl) || crcl < 0) {
       return { ok:false, code:"formula", error:"Не удалось рассчитать клиренс креатинина. Проверьте исходные данные." };
     }
+    const egfrMdrd = calculateMDRD({sex:x.sex,age,creatinine,creatinineUnit:x.creatinineUnit,stable:true,dialysis:false,bsa:x.bsa});
     return {
       ok:true,
       crcl,
       displayCrCl:round(crcl,1),
+      egfrMdrd:egfrMdrd.ok ? egfrMdrd : null,
       creatinineMgDl:round(scrMgDl,3),
       formula:"Cockcroft–Gault",
       unit:"мл/мин",
       indexed:false,
       note:"Использован абсолютный КК в мл/мин. Масса для формулы введена пользователем и автоматически не переопределялась."
     };
+  }
+
+
+  function calculateMDRD(input) {
+    const x = input || {};
+    const fail = (code,error) => ({ok:false,code,error});
+    if (x.stable !== true) return fail("unstable","Расчёт MDRD запрещён при ОПП/нестабильном креатинине.");
+    if (x.dialysis === true) return fail("dialysis","MDRD не используется для автоматического дозирования при ЗПТ.");
+    if (x.sex !== "male" && x.sex !== "female") return fail("sex","Укажите пол для расчёта MDRD.");
+    const age = Number(x.age), creatinine = Number(x.creatinine);
+    if (!Number.isFinite(age) || age < 18 || age > 120) return fail("age","Возраст для MDRD должен быть от 18 до 120 лет.");
+    if (!Number.isFinite(creatinine) || creatinine <= 0) return fail("creatinine","Введите положительное значение креатинина.");
+    let scrMgDl;
+    if (x.creatinineUnit === "umol") scrMgDl = creatinine / 88.4;
+    else if (x.creatinineUnit === "mgdl") scrMgDl = creatinine;
+    else return fail("creatinineUnit","Выберите единицы измерения креатинина.");
+    const sexFactor = x.sex === "female" ? 0.742 : 1;
+    const egfr = 175 * Math.pow(scrMgDl,-1.154) * Math.pow(age,-0.203) * sexFactor;
+    if (!Number.isFinite(egfr) || egfr < 0) return fail("formula","Не удалось рассчитать СКФ MDRD. Проверьте исходные данные.");
+    const result = {
+      ok:true, egfr, displayEGFR:round(egfr,1), creatinineMgDl:round(scrMgDl,3),
+      formula:"MDRD-4 (IDMS, без расового коэффициента)",
+      unit:"мл/мин/1,73 м²", indexed:true,
+      note:"Расчёт предполагает креатинин, стандартизованный относительно IDMS. MDRD — индексированная СКФ; использовать её для дозирования только когда это соответствует единицам и методу в источнике конкретного препарата."
+    };
+    if (x.bsa != null && String(x.bsa).trim() !== "") {
+      const bsa=Number(x.bsa);
+      if (!Number.isFinite(bsa) || bsa<=0) return fail("bsa","Площадь поверхности тела должна быть положительным числом.");
+      result.bsa=bsa;
+      result.egfrAbsolute=egfr*bsa/1.73;
+      result.displayEGFRAbsolute=round(result.egfrAbsolute,1);
+    }
+    return result;
+  }
+
+  function selectRenalMetric(drug, kidneyFunction) {
+    const basis = drug && drug.renalBasis ? drug.renalBasis : "crcl_absolute";
+    const k = kidneyFunction || {};
+    if (basis === "crcl_absolute") {
+      const value = Number(k.crcl);
+      return Number.isFinite(value) ? {ok:true,value,basis,unit:"мл/мин",label:"КК Cockcroft–Gault"} : {ok:false,error:"Нет рассчитанного абсолютного КК."};
+    }
+    if (basis === "egfr_indexed_mdrd") {
+      const value = Number(k.egfrMdrd && k.egfrMdrd.egfr);
+      return Number.isFinite(value) ? {ok:true,value,basis,unit:"мл/мин/1,73 м²",label:"СКФ MDRD"} : {ok:false,error:"Для этой инструкции требуется расчёт СКФ MDRD."};
+    }
+    if (basis === "egfr_absolute_mdrd") {
+      const value = Number(k.egfrMdrd && k.egfrMdrd.egfrAbsolute);
+      return Number.isFinite(value) ? {ok:true,value,basis,unit:"мл/мин",label:"Абсолютная СКФ MDRD"} : {ok:false,error:"Для этой инструкции требуется СКФ MDRD и площадь поверхности тела."};
+    }
+    return {ok:false,error:"Метод/единицы коррекции для этого препарата не верифицированы."};
   }
 
   function acceptKnownRenalFunction(input) {
@@ -90,10 +143,15 @@
       }
     }
     if (!Number.isFinite(k)) return fail("value","Некорректное значение функции почек.");
-    return {ok:true,crcl:k,displayCrCl:round(k,1),unit:"мл/мин",indexed:false,metric:x.metric,
+    const indexedValue = egfr && x.metric === "egfr_indexed" ? Number(x.value) : null;
+    const absoluteValue = egfr ? (x.metric === "egfr_absolute" ? Number(x.value) : (x.bsa != null && String(x.bsa).trim() !== "" ? k : null)) : null;
+    const outputUnit = egfr && x.metric === "egfr_indexed" && (x.bsa == null || String(x.bsa).trim() === "") ? "мл/мин/1,73 м²" : "мл/мин";
+    return {ok:true,crcl:k,displayCrCl:round(k,1),unit:outputUnit,indexed:outputUnit==="мл/мин/1,73 м²",metric:x.metric,
       inputValue:Number(x.value),approximate,egfr,
-      formula:egfr ? (approximate ? "КК ≈ индексированная СКФ" : "Абсолютная СКФ") : "Введённый КК",
-      note:egfr ? "СКФ используется как приближённая оценка для таблицы КК. При пограничных значениях, необычной мышечной массе или высоком риске токсичности уточните КК и режим." : "Использован введённый абсолютный КК."};
+      egfrIndexed:indexedValue == null ? null : {egfr:indexedValue,displayEGFR:round(indexedValue,1),unit:"мл/мин/1,73 м²"},
+      egfrAbsolute:absoluteValue == null ? null : {egfr:absoluteValue,displayEGFR:round(absoluteValue,1),unit:"мл/мин"},
+      formula:egfr ? (x.metric === "egfr_indexed" && (x.bsa == null || String(x.bsa).trim() === "") ? "Введённая индексированная СКФ" : "Абсолютная СКФ") : "Введённый КК",
+      note:egfr ? "Введённая СКФ используется только как тот показатель, который указан в источнике конкретного препарата. Не приравнивайте индексированную СКФ к абсолютному КК без обоснования." : "Использован введённый абсолютный КК."};
   }
 
   function calculateDose(data, drugId, crcl, options) {
@@ -257,5 +315,5 @@
     }
   }
 
-  return { calculateCockcroftGault, acceptKnownRenalFunction, calculateDose };
+  return { calculateCockcroftGault, calculateMDRD, selectRenalMetric, acceptKnownRenalFunction, calculateDose };
 });
