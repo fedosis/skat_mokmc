@@ -140,7 +140,7 @@
         if (!Number.isFinite(bsa) || bsa<=0) return fail("bsa","Введите положительную площадь поверхности тела в м².");
         k=k*bsa/1.73;
       } else {
-        if (x.approximateConfirmed !== true) return fail("approximation","Укажите площадь поверхности тела либо подтвердите приближение КК ≈ СКФ при обычном телосложении.");
+        if (x.approximateConfirmed !== true) return fail("approximation","Подтвердите использование индексированной СКФ как приближения абсолютного КК.");
         approximate=true;
       }
     }
