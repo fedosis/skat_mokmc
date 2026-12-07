@@ -9,9 +9,12 @@ const renalData = require('../data/renal-dosing-v1.json');
 const localDoseData = require('../data/local-standard-doses-v1.json');
 const RenalDoseEngine = require('../renal-engine.js');
 const LocalDoseEngine = require('../local-dose-engine.js');
+const SchemeEngine = require('../scheme-engine.js');
+const Presentation = require('../presentation.js');
+const regimenData = require('../data/regimens-v1.json');
 const source = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 
-async function createApp() {
+async function createApp(models = {model,renalData,localDoseData,regimenData}, presentation = Presentation) {
   const inputs = new Map();
   const radios = new Map();
   const alerts = [];
@@ -35,11 +38,12 @@ async function createApp() {
   };
   const context = {
     document,
-    window: { ABXEngine: Engine, RenalDoseEngine, LocalDoseEngine },
+    window: { ABXEngine: Engine, RenalDoseEngine, LocalDoseEngine, SchemeEngine, Presentation:presentation },
     fetch: async url => ({
       ok: true,
-      json: async () => String(url).includes('local-standard-doses') ? localDoseData :
-        String(url).includes('renal-dosing') ? renalData : model
+      json: async () => String(url).includes('local-standard-doses') ? models.localDoseData :
+        String(url).includes('renal-dosing') ? models.renalData :
+        String(url).includes('regimens') ? models.regimenData : models.model
     }),
     alert: message => alerts.push(message)
   };
@@ -91,7 +95,6 @@ async function createApp() {
 async function reachCommunityUtiOther(ui) {
   ui.click('localization','UTI');
   ui.click('setting','community');
-  ui.check('community-reviewed');
   ui.click('community-next');
   ui.radio('uti-form','other',true);
 }
@@ -108,7 +111,6 @@ test('complete community UTI path reaches nitrofuran-only cystitis branch', asyn
   const ui = await createApp();
   ui.click('localization','UTI');
   ui.click('setting','community');
-  ui.check('community-reviewed');
   ui.click('community-next');
   assert.match(ui.app.innerHTML,/Уточнение локализационной ветви/);
   ui.radio('uti-form','cystitis',true);
@@ -120,7 +122,6 @@ test('SEP-I anaerobic checkbox adds metronidazole to selectable final result', a
   const ui = await createApp();
   ui.click('localization','SEP');
   ui.click('setting','community');
-  ui.check('community-reviewed');
   ui.click('community-next');
   ui.radio('sep-focus','skin');
   ui.check('sep-anaerobic');
@@ -134,10 +135,7 @@ test('nosocomial MRSA risk selected during stratification is reused for LRT add-
   ui.click('localization','LRT');
   ui.click('setting','nosocomial');
   ui.radio('prior-abt','no');
-  ui.number('days-icu',0);
-  ui.number('days-ward',4);
   ui.check('mrsa-risk-0');
-  ui.check('hospital-reviewed');
   ui.click('nosocomial-next');
   assert.match(ui.app.innerHTML,/Дополнительная оценка инвазивного кандидоза/);
   ui.radio('candida-confirm','no');
@@ -212,7 +210,6 @@ test('conditional metronidazole is attached only to a selected cephalosporin reg
   const ui = await createApp();
   ui.click('localization','SEP');
   ui.click('setting','community');
-  ui.check('community-reviewed');
   ui.click('community-next');
   ui.radio('sep-focus','resp_uro_abd');
   ui.check('sep-anaerobic');
@@ -231,7 +228,6 @@ test('conditional metronidazole is not offered with a non-cephalosporin alternat
   const ui = await createApp();
   ui.click('localization','SEP');
   ui.click('setting','community');
-  ui.check('community-reviewed');
   ui.click('community-next');
   ui.radio('sep-focus','resp_uro_abd');
   ui.check('sep-anaerobic');
@@ -247,9 +243,8 @@ test('± sulbactam displays a single selected regimen and switches to fixed-comb
   const ui = await createApp();
   ui.click('localization','LRT');
   ui.click('setting','community');
-  ui.check('community-unknown');
+  ui.check('community-risk-0');
   ui.click('community-next');
-  ui.click('manual-group','II');
   ui.radio('pneumonia-severity','nonsevere');
   ui.radio('shock','no');
   ui.click('local-next');
@@ -300,4 +295,184 @@ test('Cockcroft-Gault displays absolute CrCl and indexed MDRD without BSA or uni
  assert.match(ui.app.innerHTML,/СКФ MDRD:/);
  assert.doesNotMatch(ui.app.innerHTML,/Абсолютная СКФ MDRD:/);
  assert.match(ui.app.innerHTML,/мл\/мин\/1,73 м²/);
+});
+
+test('changed display copy reaches the DOM as escaped text and preserves checkbox semantics', async () => {
+  const models = structuredClone({model,renalData,localDoseData,regimenData});
+  const marker = '<осторожно & проверить>';
+  models.regimenData.display.regimens.cefotaxime = marker;
+  const drug = models.localDoseData.drugs.find(x=>x.id==='cefotaxime');
+  drug.sourceDoseQuote = marker + ' 9000 мг';
+  drug.renalOptions.confirmationLabel = marker + ' 1:1';
+  models.renalData.drugs.find(x=>x.id==='cefotaxime').note = marker;
+  const ui = await createApp(models,{
+    ...Presentation,
+    cardTitle:()=>marker,
+    renalMetricLabel:id=>id==='crcl' ? 'MDRD 1:1 ' + marker : 'КК ' + marker
+  });
+  await reachCommunityUtiOther(ui);
+  assert.match(ui.app.innerHTML,/&lt;осторожно &amp; проверить&gt;/);
+  ui.click('select-scheme','0|0');
+  assert.match(ui.app.innerHTML,/&lt;осторожно &amp; проверить&gt; 9000 мг/);
+  assert.match(ui.app.innerHTML,/data-scheme-confirm="cefotaxime"><span>&lt;осторожно &amp; проверить&gt; 1:1/);
+  assert.doesNotMatch(ui.app.innerHTML,/<осторожно/);
+  ui.click('renal-open');
+  ui.click('renal-method','direct');
+  assert.match(ui.app.innerHTML,/value="crcl">MDRD 1:1 &lt;осторожно &amp; проверить&gt;/);
+  ui.select('renal-metric','crcl');
+  ui.number('renal-known',9);
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/Исходный режим не подтверждён/);
+  ui.checkAttribute('data-scheme-confirm','cefotaxime');
+  assert.doesNotMatch(ui.app.innerHTML,/Исходный режим не подтверждён/);
+  ui.click('renal-open');
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/Начальная доза: 2 г; затем 1 г q8 ч/);
+  assert.match(ui.app.innerHTML,/&lt;осторожно &amp; проверить&gt;/);
+  assert.doesNotMatch(ui.app.innerHTML,/<осторожно/);
+});
+
+test('mixed schema stops startup before any route is rendered',async ()=>{
+  const ui = await createApp({model,renalData,regimenData,localDoseData:{...localDoseData,schemaVersion:1}});
+  assert.match(ui.app.innerHTML,/Не удалось загрузить данные/);
+  assert.doesNotMatch(ui.app.innerHTML,/data-action="localization"/);
+});
+
+test('community renders selected risks only and the former manual action cannot assign a type', async () => {
+  const ui = await createApp();
+  ui.click('localization','UTI');
+  ui.click('setting','community');
+  const html = ui.app.innerHTML;
+  assert.doesNotMatch(html,/community-(?:unknown|reviewed)|manual-group/);
+  ui.click('manual-group','II');
+  assert.equal(ui.app.innerHTML,html);
+  ui.click('community-next');
+  ui.radio('uti-form','other',true);
+  assert.match(ui.app.innerHTML,/инфекция → тип I</);
+});
+
+test('one combined Carb-R duration checkbox, explicit ABT gate, and each hospital risk', async () => {
+  for (const [risk,group] of [
+    [null,'IIIa'],['prolonged-stay','IIIb'],['carbr-0','IIIb'],
+    ['mrsa-risk-0','IIIb'],['pseudo-risk-0','IIIb'],['prior-abt','IIIb']
+  ]) {
+    const ui = await createApp();
+    ui.click('localization','LRT');
+    ui.click('setting','nosocomial');
+    const html = ui.app.innerHTML;
+    assert.doesNotMatch(html,/days-(?:icu|ward)|type="number"|hospital-(?:unknown|reviewed)|value="unknown"/);
+    assert.equal(html.match(/id="prolonged-stay"/g)?.length,1);
+    assert.match(html,/Факторы риска Carb-R<\/strong><\/p><div class="choices"><label[^>]*><input type="checkbox" id="prolonged-stay"><span>5\+ дней в ОРИТ \/ 10\+ дней в стационаре/);
+    assert.match(html,/хотя бы одно условие.*Общий срок в стационаре включает дни в ОРИТ/);
+    assert.match(html,/более 24 часов/);
+    if (risk && risk !== 'prior-abt') ui.check(risk);
+    for (const bad of ['', 'unknown']) {
+      ui.radio('prior-abt',bad);
+      ui.click('nosocomial-next');
+      assert.equal(ui.app.innerHTML,html);
+    }
+    assert.equal(ui.alerts.length,2);
+    ui.radio('prior-abt',risk === 'prior-abt' ? 'yes' : 'no');
+    ui.click('nosocomial-next');
+    if (group === 'IIIb') {
+      assert.match(ui.app.innerHTML,/Дополнительная оценка инвазивного кандидоза/);
+      assert.doesNotMatch(ui.app.innerHTML,/value="uncertain"/);
+      for (const bad of ['', 'uncertain']) {
+        ui.radio('candida-confirm',bad);
+        ui.click('candida-next');
+        assert.doesNotMatch(ui.app.innerHTML,/select-scheme/);
+      }
+      ui.radio('candida-confirm','no');
+      ui.click('candida-next');
+    }
+    assert.match(ui.app.innerHTML,new RegExp('инфекция → тип ' + group + '<'));
+  }
+});
+
+test('SEP requires an explicit focus, including the combined undetermined option', async () => {
+  const ui = await createApp();
+  ui.click('localization','SEP');
+  ui.click('setting','community');
+  ui.click('community-next');
+  assert.match(ui.app.innerHTML,/name="sep-focus" value="undetermined"/);
+  for (const bad of ['', 'unknown']) {
+    ui.radio('sep-focus',bad);
+    ui.click('local-next');
+    assert.doesNotMatch(ui.app.innerHTML,/select-scheme/);
+  }
+  assert.equal(ui.alerts.length,2);
+  ui.radio('sep-focus','undetermined');
+  ui.click('local-next');
+  assert.match(ui.app.innerHTML,/Первичный очаг не определён/);
+  assert.match(ui.app.innerHTML,/Цефазолин/);
+  assert.match(ui.app.innerHTML,/Цефотаксим/);
+});
+
+test('local yes/no radio guards reject missing and removed values before advancing', async () => {
+  for (const [loc,group,field,otherAnswers] of [
+    ['SEP','II','urosepsis',{'shock':'yes'}],
+    ['UTI','II','shock',{'urosepsis':'yes'}],
+    ['LRT','II','shock',{'pneumonia-severity':'severe'}],
+    ['SSTI','I','beta-allergy',{'ssti-form':'necrotizing'}],
+    ['IAI','IIIb','efaecium',{}]
+  ]) {
+    const ui = await createApp();
+    ui.click('localization',loc);
+    if (group === 'IIIb') {
+      ui.click('setting','nosocomial');
+      ui.radio('prior-abt','yes');
+      ui.click('nosocomial-next');
+    } else {
+      ui.click('setting','community');
+      if (group === 'II') ui.check('community-risk-0');
+      ui.click('community-next');
+    }
+    const html = ui.app.innerHTML;
+    assert.doesNotMatch(html,/value="unknown"/);
+    assert.deepEqual([...html.matchAll(new RegExp('name="' + field + '" value="([^"]+)"','g'))].map(m=>m[1]),['yes','no']);
+    for (const [name,value] of Object.entries(otherAnswers)) ui.radio(name,value);
+    for (const bad of ['', 'unknown']) {
+      ui.radio(field,bad,group === 'IIIb');
+      if (group !== 'IIIb') ui.click('local-next');
+      assert.equal(ui.app.innerHTML,html);
+    }
+    assert.equal(ui.alerts.length,2);
+    ui.radio(field,'yes',group === 'IIIb');
+    if (group !== 'IIIb') ui.click('local-next');
+    assert.match(ui.app.innerHTML,group === 'IIIb' ? /Дополнительная оценка инвазивного кандидоза/ : /Пройденный маршрут/);
+    if (loc === 'SSTI') {
+      assert.match(ui.app.innerHTML,/Сочетание некротической инфекции и аллергии/);
+      assert.doesNotMatch(ui.app.innerHTML,/select-scheme/);
+    }
+    if (group === 'IIIb') {
+      ui.radio('candida-confirm','yes');
+      ui.click('candida-next');
+      assert.doesNotMatch(ui.app.innerHTML,/select-scheme/);
+      ui.radio('candida-state','severe');
+      ui.click('candida-next');
+      assert.match(ui.app.innerHTML,/Микафунгин/);
+      assert.match(ui.app.innerHTML,/Линезолид/);
+    }
+  }
+});
+
+test('polymyxin B dose card retains the separate renal conflict warning', async () => {
+  const ui = await createApp();
+  ui.click('localization','SEP');
+  ui.click('setting','nosocomial');
+  ui.radio('prior-abt','yes');
+  ui.click('nosocomial-next');
+  ui.radio('candida-confirm','no');
+  ui.click('candida-next');
+  ui.click('select-scheme','0|0');
+  assert.match(ui.app.innerHTML,/<h3>Полимиксин B<\/h3>/);
+  assert.match(ui.app.innerHTML,/Заблокирован: противоречие между локальной записью/);
+  assert.doesNotMatch(ui.app.innerHTML,/без уточнения B|не является разрешением на автоматическое назначение/);
+  ui.click('renal-open');
+  ui.click('renal-method','direct');
+  ui.select('renal-metric','crcl');
+  ui.number('renal-known',25);
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/Коррекция заблокирована/);
+  assert.match(ui.app.innerHTML,/Заблокирован: противоречие между локальной записью/);
 });

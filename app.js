@@ -2,10 +2,12 @@
   "use strict";
   const app = document.getElementById("app");
   const homeBtn = document.getElementById("homeBtn");
-  const DATA_URL = "data/decision-tree-v1.json?v=20261207-7";
+  const {ABXEngine,LocalDoseEngine,RenalDoseEngine,SchemeEngine,Presentation} = window;
+  const CACHE_TOKEN = "20261207-13";
   let model = null;
   let renalData = null;
   let localDoseData = null;
+  let regimenData = null;
   let state = {};
   let history = [];
 
@@ -43,10 +45,15 @@
   function renalDefaults() {
     return {method:"cg",metric:"egfr_indexed",knownValue:"",sex:"",age:"",weightKg:"",creatinine:""};
   }
-  function reset() { history = []; state = {screen:"home", answers:{}, renalForm:renalDefaults()}; render(); }
+  function reset() {
+    if (!model) return;
+    history = [];
+    state = {screen:"home", answers:{}, renalForm:renalDefaults()};
+    render();
+  }
   function stepNumber() {
     if (state.screen === "home") return "Локализация";
-    if (["setting", "community", "nosocomial", "manualGroup"].includes(state.screen)) return "Стратификация";
+    if (["setting", "community", "nosocomial"].includes(state.screen)) return "Стратификация";
     if (["local", "candida"].includes(state.screen)) return "Клинические уточнения";
     if (state.screen === "result") return "Выбор схемы";
     if (state.screen === "scheme") return "Стандартные дозы";
@@ -71,39 +78,27 @@
     if (state.localization === "LRT") {
       body += checkbox("community-pneumo-risk", "В семье есть дети, посещающие дошкольные учреждения", "Дополнительный фактор риска полирезистентного S. pneumoniae; учитывать только для респираторной локализации.");
     }
-    body += checkbox("community-unknown", "Не могу достоверно оценить хотя бы один фактор риска");
-    body += checkbox("community-reviewed", "Остальные факторы проверены");
     body += '</div>';
-    panel("Факторы риска внебольничной инфекции", "При наличии хотя бы одного подтверждённого фактора выбирается тип II. Если положительных факторов нет, но часть данных неизвестна, требуется ручная стратификация.", body,
+    panel("Факторы риска внебольничной инфекции", "При наличии отмеченного фактора выбирается тип II. Если ничего не отмечено, выбирается тип I.", body,
       button("Назад", "back") + button("Продолжить", "community-next", null, true), stepNumber());
   }
   function renderNosocomial() {
     let body = radioGroup("prior-abt", "АБТ или антибактериальная профилактика в текущую госпитализацию более 24 часов?", [
       {value:"yes", label:"Да, более 24 часов"},
-      {value:"no", label:"Нет или не более 24 часов"},
-      {value:"unknown", label:"Неизвестно"}
+      {value:"no", label:"Нет или не более 24 часов"}
     ]);
-    body += '<div class="field"><label for="days-icu">Дней в ОРИТ (если не было — 0)</label><input id="days-icu" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Например, 0"></div>';
-    body += '<div class="field"><label for="days-ward">Дней вне ОРИТ (если не было — 0)</label><input id="days-ward" type="number" min="0" step="0.1" inputmode="decimal" placeholder="Например, 4"></div>';
     body += '<p><strong>Факторы риска Carb-R</strong></p><div class="choices">';
+    const {icuDaysAtLeast, hospitalDaysAtLeast} = model.stratification.nosocomial.durationCriterion;
+    body += checkbox("prolonged-stay", icuDaysAtLeast + "+ дней в ОРИТ / " + hospitalDaysAtLeast + "+ дней в стационаре",
+      "Отметьте, если выполнено хотя бы одно условие. Общий срок в стационаре включает дни в ОРИТ.");
     model.stratification.nosocomial.carbRFactors.forEach((x, i) => { body += checkbox("carbr-" + i, x); });
     body += '</div><details class="field"><summary>Факторы риска MRSA</summary><div class="choices">';
     model.stratification.nosocomial.mrsaFactors.forEach((x, i) => { body += checkbox("mrsa-risk-" + i, x); });
     body += '</div></details><details class="field"><summary>Факторы риска Pseudomonas aeruginosa</summary><div class="choices">';
     model.stratification.nosocomial.pseudomonasFactors.forEach((x, i) => { body += checkbox("pseudo-risk-" + i, x); });
     body += '</div></details>';
-    body += '<div class="choices">' + checkbox("hospital-unknown", "Не могу достоверно оценить хотя бы один фактор риска") +
-      checkbox("hospital-reviewed", "Факторы риска Carb-R, MRSA и Pseudomonas оценены") + '</div>';
-    panel("Стратификация нозокомиальной инфекции", "При выявлении фактора риска Carb-R, MRSA или Pseudomonas пациент относится к IIIb типу по разделу 8 СКАТ. Большинство факторов имеет низкую специфичность: учитывайте клинический контекст. Ровно 5 дней в ОРИТ или 10 дней вне ОРИТ требуют ручной оценки, если нет другого критерия IIIb.", body,
+    panel("Стратификация нозокомиальной инфекции", "При выявлении фактора риска Carb-R, MRSA или Pseudomonas пациент относится к IIIb типу по разделу 8 СКАТ. Большинство факторов имеет низкую специфичность: учитывайте клинический контекст. При отмеченном критерии длительности выбирается тип IIIb по согласованному локальному правилу.", body,
       button("Назад", "back") + button("Определить тип", "nosocomial-next", null, true), stepNumber());
-  }
-  function renderManualGroup() {
-    const community = state.setting === "community";
-    const options = community ? [{value:"I", label:"Тип I"}, {value:"II", label:"Тип II"}] : [{value:"IIIa", label:"Тип IIIa"}, {value:"IIIb", label:"Тип IIIb"}];
-    let body = '<div class="alert">' + esc(state.manualReason || "Автоматическая классификация невозможна.") + ' Выберите тип после клинической оценки.</div><div class="choices">';
-    options.forEach(x => { body += choiceButton(x.label, "manual-group", x.value); });
-    body += '</div>';
-    panel("Требуется ручная стратификация", "Неизвестные данные не приравниваются к отсутствию факторов риска.", body, button("Назад", "back"), stepNumber());
   }
   function renderLocal() {
     const loc = state.localization, group = state.group;
@@ -112,12 +107,12 @@
       body += radioGroup("sep-focus", "Предполагаемый первичный очаг", [
         {value:"skin", label:"Кожа, мягкие ткани или ангиогенный очаг"},
         {value:"resp_uro_abd", label:"Бронхолёгочный, урогенитальный, гинекологический или абдоминальный"},
-        {value:"unknown", label:"Очаг не определён"}
+        {value:"undetermined", label:"Очаг не определён"}
       ]);
       body += '<div class="choices">' + checkbox("sep-anaerobic", "Требуется анаэробное покрытие", "Метронидазол ± только к цефалоспориновым вариантам; не добавлять автоматически к альтернативам.") + '</div>';
     } else if (loc === "SEP" && group === "II") {
-      body += radioGroup("urosepsis", "Есть предполагаемый уросепсис?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
-      body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
+      body += radioGroup("urosepsis", "Есть предполагаемый уросепсис?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}]);
+      body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}]);
     } else if (loc === "SEP" && group === "IIIa") {
       body += '<p><strong>Условные дополнения по локализации</strong></p><div class="choices">' +
         checkbox("sep-uti", "Инфекция мочевыводящих путей — фосфомицин") +
@@ -125,25 +120,16 @@
     } else if (loc === "UTI" && (group === "I" || group === "IIIa")) {
       body += radioGroup("uti-form", "Форма инфекции", [{value:"other",label:"Пиелонефрит / осложнённая инфекция / другая форма"},{value:"cystitis",label:"Цистит или уретрит без пиелонефрита и системной инфекции"}], true);
     } else if (loc === "UTI" && group === "II") {
-      body += radioGroup("urosepsis", "Есть уросепсис?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
-      body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
+      body += radioGroup("urosepsis", "Есть уросепсис?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}]);
+      body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}]);
     } else if (loc === "SSTI" && (group === "I" || group === "II")) {
       body += radioGroup("ssti-form", "Клиническая форма", [{value:"general",label:"Инфекция кожи/мягких тканей без рожи и некротического процесса"},{value:"erysipelas",label:"Рожа"},{value:"necrotizing",label:"Некротическая инфекция"}], group === "II");
-      if (group === "I") body += radioGroup("beta-allergy", "Аллергия на бета-лактамы?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
+      if (group === "I") body += radioGroup("beta-allergy", "Аллергия на бета-лактамы?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}]);
     } else if (loc === "LRT" && (group === "I" || group === "II")) {
       body += radioGroup("pneumonia-severity", "Тяжесть внебольничной пневмонии", [{value:"nonsevere",label:"Нетяжёлое течение"},{value:"severe",label:"Тяжёлое течение"}], group === "I");
-      if (group === "II") body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}]);
-    } else if (loc === "LRT" && group === "IIIb") {
-      const selectedMrsa = state.answers.mrsaRiskFactors || [];
-      if (selectedMrsa.length) {
-        body += '<div class="alert">Отмеченные факторы риска MRSA:<ul>' + selectedMrsa.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>Линезолид будет добавлен как условный компонент по СКАТ.</div>';
-      } else if (state.answers.mrsa === "unknown") {
-        body += '<div class="alert">Статус факторов риска MRSA неизвестен. Линезолид автоматически не добавляется.</div>';
-      } else {
-        body += '<div class="alert">Факторы риска MRSA при стратификации не выявлены.</div>';
-      }
+      if (group === "II") body += radioGroup("shock", "Есть септический шок?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}]);
     } else if (loc === "IAI" && group === "IIIb") {
-      body += radioGroup("efaecium", "Есть риск Enterococcus faecium?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"unknown",label:"Неизвестно"}], true);
+      body += radioGroup("efaecium", "Есть риск Enterococcus faecium?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}], true);
     }
     const autoScreen =
       (loc === "UTI" && (group === "I" || group === "IIIa")) ||
@@ -160,7 +146,7 @@
     c.riskFactors.forEach(x => { body += '<div class="choice"><span>' + esc(x) + '</span></div>'; });
     body += '</div><p><strong>Факторы, учитываемые при подсчёте двух и более:</strong></p><ul>' +
       c.additionalRiskFactors.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
-    body += radioGroup("candida-confirm", "После клинической оценки критерии IV типа выполнены?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"},{value:"uncertain",label:"Не уверен"}]);
+    body += radioGroup("candida-confirm", "После клинической оценки критерии IV типа выполнены?", [{value:"yes",label:"Да"},{value:"no",label:"Нет"}]);
     body += radioGroup("candida-state", "Если IV тип подтверждён, состояние пациента", [
       {value:"stable",label:"Стабильное состояние, предшествующих азолов не было"},
       {value:"severe",label:"Тяжёлое состояние и/или предшествующие азолы и/или Candida non-albicans"}
@@ -170,25 +156,28 @@
   }
   function renderResult() {
     const route = model.routes[state.localization];
-    const result = window.ABXEngine.getRecommendations(model, state.localization, state.group, state.answers);
+    const result = ABXEngine.getRecommendations(model, state.localization, state.group, state.answers);
     const settingLabel = state.setting === "community" ? "внебольничная" : "нозокомиальная";
     let body = '<div class="scheme"><p class="line-label">Пройденный маршрут</p><p>' + esc(route.title) + ' → ' + settingLabel + ' инфекция → тип ' + esc(state.group) + '</p></div>';
     if (!result.cards.length) body += '<div class="alert alert-danger">Для выбранных условий нет готового варианта в отфильтрованном наборе. Не подбирайте препарат автоматически.</div>';
     result.cards.forEach((c, cardIndex) => {
-      body += '<div class="scheme"><h3>' + esc(c.title) + '</h3>';
+      body += '<div class="scheme"><h3>' + esc(Presentation.cardTitle(c.titleCode)) + '</h3>';
       if (c.kind === "conditional") {
         body += '<p class="hint">Условное дополнение. Его можно включить после выбора базовой схемы.</p><ul>' +
-          c.items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul>';
+          c.regimenIds.map(id => '<li>' + esc(Presentation.regimenLabel(regimenData,id)) + '</li>').join('') + '</ul>';
       } else {
         body += '<div class="choices">';
-        c.items.forEach((item, itemIndex) => {
-          body += choiceButton(item, "select-scheme", cardIndex + "|" + itemIndex, "Посмотреть стандартные дозы и условия коррекции по КК");
+        c.regimenIds.forEach((id, itemIndex) => {
+          body += choiceButton(Presentation.regimenLabel(regimenData,id), "select-scheme", cardIndex + "|" + itemIndex, "Посмотреть стандартные дозы и условия коррекции по КК");
         });
         body += '</div>';
       }
       body += '</div>';
     });
-    result.notes.forEach(n => { body += '<div class="alert">' + esc(n) + '</div>'; });
+    result.notes.forEach(note => {
+      const copy = Presentation.routeNote(note,model);
+      if (copy) body += '<div class="alert">' + esc(copy) + '</div>';
+    });
     if (result.cards.length) body += '<div class="alert">Выберите конкретный вариант схемы. На следующем экране будут показаны стандартные дозы из приложения № 4 приказа МОКМЦ № 575. Коррекция по КК выполняется отдельно и только для поддерживаемых режимов.</div>';
     body += '<p class="hint">Источник маршрута: ' + esc(route.source || model.source.routeAuthority) + '. Локальный фильтр: приказ МОКМЦ № 575, стр. ' + esc(model.source.mokmcPages[state.localization]) + '.</p>';
     panel("Результат", "Выберите один из вариантов эмпирической антибиотикотерапии.", body,
@@ -199,30 +188,30 @@
     return '<option value="' + esc(value) + '"' + (selected === value ? ' selected' : '') + '>' + esc(label) + '</option>';
   }
 
-  function selectedSchemeDefinition() {
-    if (!state.selectedScheme) return {item:"",components:[]};
-    return window.LocalDoseEngine.resolveScheme(state.selectedScheme.item);
+  function inspectScheme() {
+    return SchemeEngine.inspectSelection(regimenData,localDoseData,state.selectedScheme);
   }
 
   function renderDrugDose(component, drugId, embedded) {
-    const entry = window.LocalDoseEngine.getDrug(localDoseData, drugId);
-    const adjustment = state.renalAdjustments && state.renalAdjustments[component.key];
+    const entry = LocalDoseEngine.getDrug(localDoseData, drugId);
+    const result = state.renalAdjustments?.[component.key];
     const open = embedded ? '<div class="field-group">' : '<div class="scheme">';
     if (!entry) {
-      const label = component.label || component.name || component.id || drugId;
-      const note = localDoseData.notListed && localDoseData.notListed[label];
+      const label = Presentation.componentLabel(regimenData,state.selectedScheme.regimenId,component.key);
       return open + (embedded ? '<p class="line-label">' + esc(label) + '</p>' : '<h3>' + esc(label) + '</h3>') +
-        '<div class="alert">' + esc(note || "Для этого компонента в приложении № 4 не найдена однозначная стандартная дозировка. Не подставлять дозу по аналогии.") +
-        '</div></div>';
+        '<div class="alert">' + esc(Presentation.unresolvedNote(component,localDoseData)) + '</div></div>';
     }
     let html = open + (embedded ? '<p class="line-label">' + esc(entry.name) + '</p>' : '<h3>' + esc(entry.name) + '</h3>') +
-      '<p class="line-label">Стандартная доза по локальному приказу</p><p>' + esc(entry.dose) + '</p>' +
-      '<p class="hint">Приложение № 4 приказа МОКМЦ № 575, стр. ' + entry.page + '.</p>';
+      '<p class="line-label">Стандартная доза по локальному приказу</p><p>' + esc(entry.sourceDoseQuote) + '</p>' +
+      '<p class="hint">Приложение № 4 приказа МОКМЦ № 575, стр. ' + esc(entry.page) + '.</p>';
     if (entry.note) html += '<div class="alert">' + esc(entry.note) + '</div>';
-    if (adjustment) {
-      const label = adjustment.kind === "automatic" ? "Коррекция по КК выполнена" :
-        adjustment.kind === "conditional" ? "Условная коррекция по КК" :
-        adjustment.kind === "blocked" ? "Коррекция заблокирована" : "Автоматическая коррекция не выполнена";
+    const renalEntry = renalData.drugs.find(drug => drug.id === entry.renalId);
+    if (!result && renalEntry?.rule === "blocked_conflict") {
+      html += '<div class="alert">' + esc(renalEntry.note) + '</div>';
+    }
+    if (result) {
+      const adjustment = Presentation.adjustmentView(result,localDoseData,renalData,regimenData);
+      const label = Presentation.correctionLabels[adjustment.kind];
       html += '<div class="field-group"><p class="line-label">' + esc(label) + '</p><strong>' + esc(adjustment.title) + '</strong><ul>' +
         adjustment.lines.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
       adjustment.warnings.forEach(w => { html += '<div class="alert">' + esc(w) + '</div>'; });
@@ -230,23 +219,23 @@
     }
     const renal = entry.renalOptions || {};
     const key = component.key;
-    if (entry.renalId && renal.requiresRegimenChoice) {
+    if (entry.renalId && renal.regimenIds) {
       const selected = state.selectedScheme.regimens[key] || "";
       html += '<div class="field"><label for="scheme-regimen-' + esc(key) + '">Исходный режим для коррекции</label><select id="scheme-regimen-' + esc(key) + '" data-scheme-regimen="' + esc(key) + '">' +
         renalOption("", "Выберите исходный режим", selected) +
-        renal.regimens.map(x => renalOption(x.value, x.label, selected)).join('') + '</select></div>';
+        renal.regimenIds.map(id => renalOption(id, renal.regimenLabels[id], selected)).join('') + '</select></div>';
     }
-    if (entry.renalId && renal.requiresConfirmation) {
+    if (entry.renalId && renal.confirmationType) {
       const checked = !!state.selectedScheme.confirmations[key];
       html += '<div class="choices"><label class="choice"><input type="checkbox" data-scheme-confirm="' + esc(key) + '"' +
-        (checked ? ' checked' : '') + '><span>' + esc(renal.confirmationLabel || "Подтверждаю исходный режим для коррекции по КК") + '</span></label></div>';
+        (checked ? ' checked' : '') + '><span>' + esc(Presentation.confirmationLabel(entry)) + '</span></label></div>';
     }
     html += '</div>';
     return html;
   }
 
   function renderCombinationDose(component) {
-    let html = '<div class="scheme"><h3>' + esc(component.label) + '</h3>' +
+    let html = '<div class="scheme"><h3>' + esc(Presentation.componentLabel(regimenData,state.selectedScheme.regimenId,component.key)) + '</h3>' +
       '<p class="hint">Единая комбинированная схема. Дозы компонентов приведены внутри одной схемы; ингибитор не выбирается как самостоятельный антибиотик.</p>';
     component.parts.forEach((id,index) => {
       html += renderDrugDose({key:component.key + "_" + index},id,true);
@@ -257,21 +246,23 @@
   function renderScheme() {
     const selected = state.selectedScheme;
     if (!selected) { state.screen = "result"; return renderResult(); }
-    const definition = selectedSchemeDefinition();
-    selected.choices = selected.choices || {};
-    selected.optional = selected.optional || {};
-    selected.confirmations = selected.confirmations || {};
-    selected.regimens = selected.regimens || {};
-    let body = '<div class="scheme"><p class="line-label">Выбранный вариант</p><h3>' + esc(selected.cardTitle) + '</h3><p>' + esc(selected.item) + '</p></div>';
-    if (definition.note) body += '<div class="alert">' + esc(definition.note) + '</div>';
+    const {definition,addOns} = inspectScheme();
+    const cards = ABXEngine.getRecommendations(model,state.localization,state.group,state.answers).cards;
+    const card = cards.find(row=>row.id === selected.cardId);
+    const regimenId = selected.regimenId;
+    let body = '<div class="scheme"><p class="line-label">Выбранный вариант</p><h3>' +
+      esc(Presentation.cardTitle(card?.titleCode)) + '</h3><p>' + esc(Presentation.regimenLabel(regimenData,regimenId)) + '</p></div>';
+    const note = Presentation.regimenNote(definition.noteCode);
+    if (note) body += '<div class="alert">' + esc(note) + '</div>';
     if (state.renalCrcl) {
-      if (state.renalCrcl.egfrMdrd) {
-        body += '<div class="alert alert-success"><p><strong>КК Cockcroft–Gault: ' + esc(state.renalCrcl.displayCrCl) + ' мл/мин.</strong></p>' +
-          '<p><strong>СКФ MDRD: ' + esc(state.renalCrcl.egfrMdrd.displayEGFR) + ' мл/мин/1,73 м².</strong></p></div>';
+      const view = Presentation.kidneyFunctionView(state.renalCrcl);
+      if (view.egfrMdrd) {
+        body += '<div class="alert alert-success"><p><strong>КК Cockcroft–Gault: ' + esc(view.displayCrCl) + ' мл/мин.</strong></p>' +
+          '<p><strong>СКФ MDRD: ' + esc(view.egfrMdrd.displayEGFR) + ' мл/мин/1,73 м².</strong></p></div>';
       } else {
-        const label = state.renalCrcl.formula || "КК Cockcroft–Gault";
-        const unit = state.renalCrcl.unit || "мл/мин";
-        body += '<div class="alert alert-success"><strong>' + esc(label) + ': ' + esc(state.renalCrcl.displayCrCl) +
+        const label = view.formula || "КК Cockcroft–Gault";
+        const unit = view.unit || "мл/мин";
+        body += '<div class="alert alert-success"><strong>' + esc(label) + ': ' + esc(view.displayCrCl) +
           ' ' + esc(unit) + '.</strong></div>';
       }
     } else {
@@ -279,22 +270,22 @@
     }
     definition.components.forEach(component => {
       if (component.type === "choice") {
-        const value = selected.choices[component.key] || "";
+        const value = LocalDoseEngine.getComponentDrugId(component,selected.choices) || "";
         const isOptional = !!component.optional;
-        body += '<div class="field"><label for="scheme-choice-' + esc(component.key) + '">' + esc(component.label) + (isOptional ? ' (необязательно)' : '') + '</label><select id="scheme-choice-' + esc(component.key) + '" data-scheme-choice="' + esc(component.key) + '">';
+        body += '<div class="field"><label for="scheme-choice-' + esc(component.key) + '">' + esc(Presentation.componentLabel(regimenData,state.selectedScheme.regimenId,component.key)) + (isOptional ? ' (необязательно)' : '') + '</label><select id="scheme-choice-' + esc(component.key) + '" data-scheme-choice="' + esc(component.key) + '">';
         body += renalOption("", isOptional ? "Не добавлять" : "Выберите препарат", value);
         component.options.forEach(id => {
-          const entry = window.LocalDoseEngine.getDrug(localDoseData,id);
+          const entry = LocalDoseEngine.getDrug(localDoseData,id);
           body += renalOption(id, entry ? entry.name : id, value);
         });
         body += '</select></div>';
         if (value) body += renderDrugDose(component,value);
       } else if (component.type === "combination") {
-        body += renderCombinationDose(component);
+        if (!component.optional || selected.optional[component.key]) body += renderCombinationDose(component);
       } else if (component.type === "drug") {
         if (component.optional) {
           const checked = !!selected.optional[component.key];
-          const entry = window.LocalDoseEngine.getDrug(localDoseData,component.id);
+          const entry = LocalDoseEngine.getDrug(localDoseData,component.id);
           body += '<div class="choices"><label class="choice"><input type="checkbox" data-scheme-optional="' + esc(component.key) + '"' +
             (checked ? ' checked' : '') + '><span>Добавить как необязательный компонент: ' + esc(entry ? entry.name : component.id) + '</span></label></div>';
           if (checked) body += renderDrugDose(component,component.id);
@@ -302,36 +293,33 @@
           body += renderDrugDose(component,component.id);
         }
       } else {
+        const label = Presentation.componentLabel(regimenData,regimenId,component.key);
+        const copy = Presentation.unresolvedNote(component,localDoseData);
         if (!component.optional) {
-          const specificNote = localDoseData.notListed && localDoseData.notListed[component.label];
-          body += '<div class="scheme"><h3>' + esc(component.label) + '</h3><div class="alert">' + esc(specificNote || component.note) + '</div></div>';
+          body += '<div class="scheme"><h3>' + esc(label) + '</h3><div class="alert">' + esc(copy) + '</div></div>';
         } else {
-          body += '<div class="alert">' + esc(component.label + ": " + component.note) + '</div>';
+          body += '<div class="alert">' + esc(label + ": " + copy) + '</div>';
         }
       }
     });
-    const addons = selected.addOns || [];
-    const applicableAddons = addons.filter(addon => {
-      if (!/цефалоспориновым вариантам/i.test(addon.title)) return true;
-      return /^(Цефазолин|Цефотаксим|Цефтриаксон|Цефепим|Цефтазидим|Цефтаролин)/i.test(selected.item);
-    });
+    const applicableAddons = addOns.filter(row=>row.applicable);
     if (applicableAddons.length) {
       body += '<div class="field-group"><h3>Условные дополнения по СКАТ</h3><p class="hint">Отметьте только те компоненты, которые действительно показаны в выбранной клинической ситуации.</p>';
       applicableAddons.forEach(addon => {
-        const definition = window.LocalDoseEngine.resolveScheme(addon.item);
-        const first = definition.components[0];
-        if (definition.components.length !== 1 || !first || first.type !== "drug") {
-          body += '<div class="alert">' + esc(addon.title + ": " + addon.item + ". Компонент требует отдельного выбора; автоматическое добавление не выполняется.") + '</div>';
+        const title = Presentation.cardTitle(cards.find(row=>row.id === addon.cardId)?.titleCode);
+        const label = Presentation.regimenLabel(regimenData,addon.regimenId);
+        if (!addon.selectable) {
+          body += '<div class="alert">' + esc(title + ": " + label + ". Компонент требует отдельного выбора; автоматическое добавление не выполняется.") + '</div>';
           return;
         }
         const checked = !!selected.addOnsSelected[addon.key];
-        const entry = window.LocalDoseEngine.getDrug(localDoseData,first.id);
+        const entry = LocalDoseEngine.getDrug(localDoseData,addon.drugId);
         body += '<div class="choices"><label class="choice"><input type="checkbox" data-scheme-addon="' + esc(addon.key) + '"' +
-          (checked ? ' checked' : '') + '><span>' + esc(addon.title + ": " + (entry ? entry.name : addon.item)) + '</span></label></div>';
-        if (checked) body += renderDrugDose({key:addon.key},first.id);
+          (checked ? ' checked' : '') + '><span>' + esc(title + ": " + (entry ? entry.name : label)) + '</span></label></div>';
+        if (checked) body += renderDrugDose({key:addon.key},addon.drugId);
       });
       body += '</div>';
-    } else if (addons.length) {
+    } else if (addOns.length) {
       body += '<div class="alert">Условное дополнение из этой ветви не применяется к выбранной альтернативе; оператор СКАТ сохраняется только для цефалоспориновых вариантов.</div>';
     }
     if (state.renalError) body += '<div class="alert alert-danger" role="alert">' + esc(state.renalError) + '</div>';
@@ -359,15 +347,15 @@
   function renderRenal() {
     const form = state.renalForm || (state.renalForm = renalDefaults());
     const selected = state.selectedScheme;
-    let body = '<div class="scheme"><p class="line-label">Выбранная схема</p><p>' + esc(selected ? selected.item : "") + '</p></div>';
+    let body = '<div class="scheme"><p class="line-label">Выбранная схема</p><p>' + esc(selected ? Presentation.regimenLabel(regimenData,selected.regimenId) : "") + '</p></div>';
     body += '<div class="choices">' + button("Рассчитать КК + СКФ", "renal-method", "cg", form.method === "cg") +
       button("Ввести готовый КК / СКФ", "renal-method", "direct", form.method === "direct") + '</div>';
     if (form.method === "direct") {
       body += '<div class="field-grid">';
       body += '<div class="field"><label for="renal-metric">Показатель</label><select id="renal-metric">' +
-        renalOption("egfr_indexed","СКФ, мл/мин/1,73 м²",form.metric) +
-        renalOption("egfr_absolute","Абсолютная СКФ, мл/мин",form.metric) +
-        renalOption("crcl","КК, мл/мин",form.metric) + '</select></div>';
+        renalOption("egfr_indexed",Presentation.renalMetricLabel("egfr_indexed"),form.metric) +
+        renalOption("egfr_absolute",Presentation.renalMetricLabel("egfr_absolute"),form.metric) +
+        renalOption("crcl",Presentation.renalMetricLabel("crcl"),form.metric) + '</select></div>';
       body += '<div class="field"><label for="renal-known">Значение КК / СКФ</label><input id="renal-known" type="number" min="0" step="any" inputmode="decimal" value="' + esc(form.knownValue) + '"></div></div>';
     } else {
       body += '<div class="field-grid">';
@@ -383,116 +371,6 @@
       button("Назад к дозам", "back") + button("Рассчитать и вернуться к схеме", "renal-calc", null, true), "Коррекция по КК");
   }
 
-  function activeSchemeComponents(definition) {
-    const selected = state.selectedScheme;
-    const active = [];
-    const missing = [];
-    definition.components.forEach(component => {
-      if (component.type === "unresolved") {
-        if (!component.optional) active.push({component,id:null});
-        return;
-      }
-      if (component.type === "combination") {
-        if (component.optional && !selected.optional[component.key]) return;
-        component.parts.forEach((id,index) => active.push({component:{key:component.key + "_" + index},id}));
-        return;
-      }
-      if (component.type === "drug") {
-        if (component.optional && !selected.optional[component.key]) return;
-        active.push({component,id:component.id});
-        return;
-      }
-      const id = selected.choices[component.key] || "";
-      if (!id) {
-        if (!component.optional) missing.push(component.label);
-        return;
-      }
-      active.push({component,id});
-    });
-    (selected.addOns || []).forEach(addon => {
-      if (!selected.addOnsSelected[addon.key]) return;
-      const addonDefinition = window.LocalDoseEngine.resolveScheme(addon.item);
-      const component = addonDefinition.components[0];
-      if (addonDefinition.components.length === 1 && component && component.type === "drug") {
-        active.push({component:Object.assign({},component,{key:addon.key}),id:component.id});
-      } else {
-        active.push({component:{key:addon.key,label:addon.item,note:"Условное дополнение не имеет однозначной дозировочной привязки."},id:null});
-      }
-    });
-    return {active,missing};
-  }
-
-  function calculateSchemeRenalAdjustments(kidneyFunction) {
-    const definition = selectedSchemeDefinition();
-    const active = activeSchemeComponents(definition);
-    const adjustments = {};
-    active.active.forEach(({component,id}) => {
-      if (!id) {
-        adjustments[component.key] = {
-          kind:"manual", title:"Доза компонента не определена",
-          lines:[component.note || "В приложении № 4 нет однозначной дозировки для этого компонента."],
-          warnings:["КК рассчитан, но дозировка не выводится."]
-        };
-        return;
-      }
-      const entry = window.LocalDoseEngine.getDrug(localDoseData,id);
-      if (!entry) {
-        adjustments[component.key] = {kind:"manual",title:"Нет локальной дозировки",lines:["В приложении № 4 нет однозначной стандартной дозировки для выбранного наименования."],warnings:[]};
-        return;
-      }
-      if (!entry.renalId) {
-        adjustments[component.key] = {kind:"manual",title:"Автоматическая коррекция не предусмотрена",lines:["КК рассчитан, но для этого препарата/исходного режима нет подтверждённого правила коррекции, применимого к дозе приложения № 4. Требуется ручной подбор."],warnings:[]};
-        return;
-      }
-      const renal = entry.renalOptions || {};
-      if (renal.requiresConfirmation && !state.selectedScheme.confirmations[component.key]) {
-        adjustments[component.key] = {kind:"manual",title:"Исходный режим не подтверждён",lines:[renal.confirmationLabel || "Подтвердите исходную форму/режим на экране выбранной схемы."],warnings:[]};
-        return;
-      }
-      if (renal.requiresRegimenChoice && !state.selectedScheme.regimens[component.key]) {
-        adjustments[component.key] = {kind:"manual",title:"Исходный режим не выбран",lines:["Выберите точный исходный режим на экране выбранной схемы."],warnings:[]};
-        return;
-      }
-      const options = Object.assign({},renal);
-      delete options.requiresConfirmation;
-      delete options.confirmationLabel;
-      delete options.requiresRegimenChoice;
-      delete options.regimens;
-      if (renal.requiresConfirmation) {
-        if (/1:1/.test(renal.confirmationLabel || "")) options.ratioConfirmed = true;
-        else options.regimenConfirmed = true;
-      }
-      if (renal.requiresRegimenChoice) options.regimen = state.selectedScheme.regimens[component.key];
-      if (state.renalCrcl && state.renalCrcl.egfr && entry.renalId === "colistimethate") {
-        adjustments[component.key] = {kind:"manual",title:"Уточните КК для колистиметата натрия",lines:["Для этого препарата приближённая подстановка СКФ не используется."],warnings:["Требуется индивидуальный подбор режима."]};
-        return;
-      }
-      const renalDrug = renalData.drugs.find(x => x.id === entry.renalId);
-      const metric = window.RenalDoseEngine.selectRenalMetric(renalDrug,kidneyFunction);
-      if (!metric.ok) {
-        adjustments[component.key] = {kind:"manual",title:"Показатель для этой инструкции не рассчитан",lines:[metric.error],warnings:[]};
-        return;
-      }
-      const result = window.RenalDoseEngine.calculateDose(renalData,entry.renalId,metric.value,options);
-      if ((metric.basis === "egfr_indexed_mdrd" || metric.basis === "egfr_absolute_mdrd") &&
-          !metric.approximate && metric.sourceLabel.includes("СКФ MDRD")) {
-        const rewrite = value => String(value).replace(/КК/g,"СКФ MDRD");
-        result.title = rewrite(result.title);
-        result.lines = (result.lines || []).map(rewrite);
-        result.warnings = (result.warnings || []).map(rewrite);
-        result.warnings.push("Пороговые значения применены к " + metric.label + " (" + metric.unit + ") согласно привязке инструкции препарата.");
-      }
-      if (metric.approximate) {
-        if (result.kind === "automatic") result.kind = "conditional";
-        result.warnings = (result.warnings || []).concat(
-          "Для первичной коррекции дозы использовано значение " + metric.sourceLabel +
-          " вместо " + metric.label + " по правилу 1:1. Результат приближённый."
-        );
-      }
-      adjustments[component.key] = result;
-    });
-    return adjustments;
-  }
   function render() {
     if (!model || !renalData || !localDoseData) { panel("Загрузка модели", "Загружаю дерево решений и дозировочную базу.", "", ""); return; }
     switch (state.screen) {
@@ -500,7 +378,6 @@
       case "setting": renderSetting(); break;
       case "community": renderCommunity(); break;
       case "nosocomial": renderNosocomial(); break;
-      case "manualGroup": renderManualGroup(); break;
       case "local": renderLocal(); break;
       case "candida": renderCandida(); break;
       case "result": renderResult(); break;
@@ -513,7 +390,7 @@
   function checked(id) { const n = document.getElementById(id); return !!(n && n.checked); }
   function selectedCheckboxes(prefix, length, values) {
     const out = [];
-    for (let i=0;i<length;i++) if (checked(prefix + i)) out.push(values[i]);
+    for (let i=0;i<length;i++) if (checked(prefix + i)) out.push(values ? values[i] : i);
     return out;
   }
   function enterRoute() {
@@ -532,38 +409,28 @@
     const factors = model.stratification.community.factors;
     const risks = selectedCheckboxes("community-risk-", factors.length, factors.map(x => x.value));
     const pneumo = checked("community-pneumo-risk");
-    const unknown = checked("community-unknown");
-    const reviewed = checked("community-reviewed");
-    if (!reviewed && !unknown && risks.length === 0 && !pneumo) { alert("Подтвердите оценку факторов риска или отметьте неизвестный фактор."); return; }
     state.answers.communityRisks = risks;
     state.answers.pneumococcusRisk = pneumo;
-    const result = window.ABXEngine.classifyCommunity({risks, pneumococcusRisk:pneumo, localization:state.localization, unknown, reviewed});
-    if (result.manual) { state.manualReason = result.reason; go("manualGroup"); return; }
+    const result = ABXEngine.classifyCommunity({risks, pneumococcusRisk:pneumo, localization:state.localization});
     state.group = result.group;
     enterRoute();
   }
   function handleNosocomialNext() {
     const priorABT = radioValue("prior-abt");
-    const icuRaw = document.getElementById("days-icu").value;
-    const wardRaw = document.getElementById("days-ward").value;
-    if (!priorABT || icuRaw === "" || wardRaw === "") { alert("Заполните сведения об АБТ и длительности пребывания."); return; }
     const carbRFactors = model.stratification.nosocomial.carbRFactors;
     const mrsaFactors = model.stratification.nosocomial.mrsaFactors;
     const pseudoFactors = model.stratification.nosocomial.pseudomonasFactors;
-    const carbR = selectedCheckboxes("carbr-", carbRFactors.length, carbRFactors);
-    const mrsa = selectedCheckboxes("mrsa-risk-", mrsaFactors.length, mrsaFactors);
-    const pseudomonas = selectedCheckboxes("pseudo-risk-", pseudoFactors.length, pseudoFactors);
-    const unknown = checked("hospital-unknown");
-    const reviewed = checked("hospital-reviewed");
-    if (!reviewed && !unknown && !carbR.length && !mrsa.length && !pseudomonas.length) { alert("Подтвердите оценку факторов риска или отметьте неизвестный фактор."); return; }
-    const result = window.ABXEngine.classifyNosocomial({
-      priorABT, daysICU:Number(icuRaw), daysWard:Number(wardRaw), carbR, mrsa, pseudomonas, unknown, reviewed
+    const carbR = selectedCheckboxes("carbr-", carbRFactors.length);
+    const mrsa = selectedCheckboxes("mrsa-risk-", mrsaFactors.length);
+    const pseudomonas = selectedCheckboxes("pseudo-risk-", pseudoFactors.length);
+    const result = ABXEngine.classifyNosocomial({
+      priorABT, prolongedStay:checked("prolonged-stay"), carbR, mrsa, pseudomonas
     });
+    if (result.errorCode) { alert("Укажите, превышала ли АБТ или антибактериальная профилактика 24 часа."); return; }
     state.answers.carbR = carbR;
     state.answers.mrsaRiskFactors = mrsa;
     state.answers.pseudomonasRiskFactors = pseudomonas;
-    state.answers.mrsa = mrsa.length ? "yes" : (unknown ? "unknown" : "no");
-    if (result.manual) { state.manualReason = result.reason; go("manualGroup"); return; }
+    state.answers.mrsa = mrsa.length ? "yes" : "no";
     state.group = result.group;
     enterRoute();
   }
@@ -571,11 +438,11 @@
     const a = state.answers;
     if (state.localization === "SEP" && state.group === "I") {
       a.focus = radioValue("sep-focus"); a.anaerobic = checked("sep-anaerobic");
-      if (!a.focus) { alert("Выберите предполагаемый первичный очаг или укажите, что он не определён."); return; }
+      if (!["skin","resp_uro_abd","undetermined"].includes(a.focus)) { alert("Выберите предполагаемый первичный очаг или укажите, что он не определён."); return; }
     }
     if ((state.localization === "SEP" || state.localization === "UTI") && state.group === "II") {
       a.urosepsis = radioValue("urosepsis"); a.shock = radioValue("shock");
-      if (!a.urosepsis || !a.shock) { alert("Ответьте на оба вопроса."); return; }
+      if (!ABXEngine.isYesNo(a.urosepsis) || !ABXEngine.isYesNo(a.shock)) { alert("Ответьте на оба вопроса."); return; }
     }
     if (state.localization === "SEP" && state.group === "IIIa") { a.sepUti = checked("sep-uti"); a.sepTige = checked("sep-tige"); }
     if (state.localization === "UTI" && (state.group === "I" || state.group === "IIIa")) {
@@ -583,20 +450,20 @@
     }
     if (state.localization === "SSTI" && (state.group === "I" || state.group === "II")) {
       a.sstiForm = radioValue("ssti-form"); if (!a.sstiForm) { alert("Выберите клиническую форму."); return; }
-      if (state.group === "I") { a.betaAllergy = radioValue("beta-allergy"); if (!a.betaAllergy) { alert("Укажите статус аллергии на бета-лактамы."); return; } }
+      if (state.group === "I") { a.betaAllergy = radioValue("beta-allergy"); if (!ABXEngine.isYesNo(a.betaAllergy)) { alert("Укажите статус аллергии на бета-лактамы."); return; } }
     }
     if (state.localization === "LRT" && (state.group === "I" || state.group === "II")) {
       a.pneumoniaSeverity = radioValue("pneumonia-severity"); if (!a.pneumoniaSeverity) { alert("Выберите тяжесть течения."); return; }
-      if (state.group === "II") { a.shock = radioValue("shock"); if (!a.shock) { alert("Укажите наличие септического шока."); return; } }
+      if (state.group === "II") { a.shock = radioValue("shock"); if (!ABXEngine.isYesNo(a.shock)) { alert("Укажите наличие септического шока."); return; } }
     }
-    if (state.localization === "IAI" && state.group === "IIIb") { a.efaecium = radioValue("efaecium"); if (!a.efaecium) { alert("Укажите наличие риска Enterococcus faecium."); return; } }
+    if (state.localization === "IAI" && state.group === "IIIb") { a.efaecium = radioValue("efaecium"); if (!ABXEngine.isYesNo(a.efaecium)) { alert("Укажите наличие риска Enterococcus faecium."); return; } }
     if (state.group === "IIIb") go("candida"); else go("result");
   }
   function handleCandidaNext() {
     state.answers.candidaConfirm = radioValue("candida-confirm");
     state.answers.candidaState = radioValue("candida-state");
-    if (!state.answers.candidaConfirm) { alert("Укажите результат клинической оценки критериев IV типа."); return; }
-    if (state.answers.candidaConfirm === "yes" && !state.answers.candidaState) { alert("Укажите клиническое состояние для выбора локально допустимого препарата."); return; }
+    if (!ABXEngine.isYesNo(state.answers.candidaConfirm)) { alert("Укажите результат клинической оценки критериев IV типа."); return; }
+    if (state.answers.candidaConfirm === "yes" && !["stable","severe"].includes(state.answers.candidaState)) { alert("Укажите клиническое состояние для выбора локально допустимого препарата."); return; }
     go("result");
   }
   app.addEventListener("change", event => {
@@ -663,8 +530,7 @@
       state.answers.pneumoniaSeverity = input.value;
       go("result");
     } else if (state.localization === "IAI" && state.group === "IIIb" && input.name === "efaecium") {
-      state.answers.efaecium = input.value;
-      go("candida");
+      handleLocalNext();
     }
   });
   app.addEventListener("click", event => {
@@ -677,45 +543,24 @@
     if (action === "setting") { state.setting = value; return go(value === "community" ? "community" : "nosocomial"); }
     if (action === "community-next") return handleCommunityNext();
     if (action === "nosocomial-next") return handleNosocomialNext();
-    if (action === "manual-group") { state.group = value; return enterRoute(); }
     if (action === "local-next") return handleLocalNext();
     if (action === "candida-next") return handleCandidaNext();
     if (action === "select-scheme") {
       const indices = String(value||"").split("|").map(Number);
-      const result = window.ABXEngine.getRecommendations(model,state.localization,state.group,state.answers);
-      const card = result.cards[indices[0]], item = card && card.items[indices[1]];
-      if (!card || item == null) return;
-      const addOns = result.cards.filter(x => x.kind === "conditional").flatMap((x,addOnCardIndex) =>
-        x.items.map((addOnItem,addOnItemIndex) => ({
-          title:x.title,item:addOnItem,key:"addon_" + addOnCardIndex + "_" + addOnItemIndex
-        }))
-      );
-      state.selectedScheme = {cardTitle:card.title,item,kind:card.kind||"base",choices:{},optional:{},confirmations:{},regimens:{},addOns,addOnsSelected:{}};
-      window.LocalDoseEngine.resolveScheme(item).components.forEach(component => {
-        if (component.type === "choice" && component.defaultValue) {
-          state.selectedScheme.choices[component.key] = component.defaultValue;
-        }
-      });
+      const result = ABXEngine.getRecommendations(model,state.localization,state.group,state.answers);
+      const card = result.cards[indices[0]];
+      const selection = SchemeEngine.createSelection(regimenData,result,card?.id,card?.regimenIds[indices[1]]);
+      if (!selection) return;
+      state.selectedScheme = selection;
       state.renalCrcl = null;
       state.renalAdjustments = null;
       state.renalError = "";
       return go("scheme");
     }
     if (action === "renal-open") {
-      const definition = selectedSchemeDefinition();
-      const active = activeSchemeComponents(definition);
-      const regimenMissing = active.active.filter(x => {
-        if (!x.id) return false;
-        const entry = window.LocalDoseEngine.getDrug(localDoseData,x.id);
-        const renal = entry && entry.renalOptions || {};
-        return renal.requiresRegimenChoice && !state.selectedScheme.regimens[x.component.key];
-      }).map(x => {
-        const entry = window.LocalDoseEngine.getDrug(localDoseData,x.id);
-        return entry ? entry.name : x.id;
-      });
-      if (active.missing.length || regimenMissing.length) {
-        const missing = active.missing.concat(regimenMissing.map(x => x + " — исходный режим"));
-        state.renalError = "Сначала уточните: " + missing.join(", ") + ".";
+      const {missing} = inspectScheme();
+      if (missing.length) {
+        state.renalError = Presentation.selectionError(missing,regimenData,localDoseData);
         return render();
       }
       state.renalForm = state.renalForm || renalDefaults();
@@ -731,17 +576,17 @@
     }
     if (action === "renal-calc") {
       const form = captureRenalForm();
-      const crcl = form.method === "direct" ? window.RenalDoseEngine.acceptKnownRenalFunction({
+      const crcl = form.method === "direct" ? RenalDoseEngine.acceptKnownRenalFunction({
         metric:form.metric,value:form.knownValue,
         stable:true,dialysis:false
-      }) : window.RenalDoseEngine.calculateCockcroftGault({
+      }) : RenalDoseEngine.calculateCockcroftGault({
         sex:form.sex, age:Number(form.age), weightKg:Number(form.weightKg),
         creatinine:Number(form.creatinine), creatinineUnit:"umol",
         stable:true, dialysis:false
       });
-      if (!crcl.ok) { state.renalError = crcl.error; return render(); }
+      if (!crcl.ok) { state.renalError = Presentation.renalError(crcl.methodId,crcl.code); return render(); }
       state.renalCrcl = crcl;
-      state.renalAdjustments = calculateSchemeRenalAdjustments(crcl);
+      state.renalAdjustments = SchemeEngine.calculateAdjustments(regimenData,localDoseData,renalData,state.selectedScheme,crcl);
       state.renalError = "";
       state.screen = "scheme";
       if (history.length && history[history.length-1] === "scheme") history.pop();
@@ -749,10 +594,20 @@
     }
   });
   homeBtn.addEventListener("click", reset);
-  Promise.all([
-    fetch(DATA_URL).then(response => { if (!response.ok) throw new Error("decision-tree: HTTP " + response.status); return response.json(); }),
-    fetch("data/renal-dosing-v1.json?v=20261207-7").then(response => { if (!response.ok) throw new Error("renal-dosing: HTTP " + response.status); return response.json(); }),
-    fetch("data/local-standard-doses-v1.json?v=20261207-7").then(response => { if (!response.ok) throw new Error("local-standard-doses: HTTP " + response.status); return response.json(); })
-  ]).then(([json,doses,localDoses]) => { model = json; renalData = doses; localDoseData = localDoses; reset(); })
+  function loadModel(name) {
+    return fetch("data/" + name + "-v1.json?v=" + CACHE_TOKEN).then(response => {
+      if (!response.ok) throw new Error(name + ": HTTP " + response.status);
+      return response.json();
+    });
+  }
+  Promise.all(["decision-tree","renal-dosing","local-standard-doses","regimens"].map(loadModel))
+    .then(([tree,renal,local,regimens]) => {
+      SchemeEngine.validateModels(tree,local,renal,regimens);
+      model = tree;
+      renalData = renal;
+      localDoseData = local;
+      regimenData = regimens;
+      reset();
+    })
     .catch(error => { app.innerHTML = '<div class="panel"><h2>Не удалось загрузить данные</h2><p class="hint">Проверьте доступность дерева решений и локальной дозировочной базы.</p><div class="alert alert-danger">' + esc(error.message) + '</div></div>'; });
 })();

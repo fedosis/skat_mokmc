@@ -1,0 +1,527 @@
+{
+  "schemaVersion": 1,
+  "regimens": [
+    {
+      "id": "cefazolin",
+      "components": [
+        {"type": "drug", "id": "cefazolin", "key": "cefazolin"}
+      ]
+    },
+    {
+      "id": "amoxicillin_clavulanate",
+      "components": [
+        {"type": "drug", "id": "amoxicillin_clavulanate", "key": "amoxicillin_clavulanate"}
+      ]
+    },
+    {
+      "id": "ampicillin_sulbactam",
+      "components": [
+        {"type": "drug", "id": "ampicillin_sulbactam", "key": "ampicillin_sulbactam"}
+      ]
+    },
+    {
+      "id": "levofloxacin",
+      "components": [
+        {"type": "drug", "id": "levofloxacin", "key": "levofloxacin"}
+      ]
+    },
+    {
+      "id": "moxifloxacin",
+      "components": [
+        {"type": "drug", "id": "moxifloxacin", "key": "moxifloxacin"}
+      ]
+    },
+    {
+      "id": "metronidazole",
+      "components": [
+        {"type": "drug", "id": "metronidazole", "key": "metronidazole"}
+      ]
+    },
+    {
+      "id": "cefotaxime",
+      "components": [
+        {"type": "drug", "id": "cefotaxime", "key": "cefotaxime"}
+      ]
+    },
+    {
+      "id": "ceftriaxone",
+      "components": [
+        {"type": "drug", "id": "ceftriaxone", "key": "ceftriaxone"}
+      ]
+    },
+    {
+      "id": "cefepime",
+      "components": [
+        {"type": "drug", "id": "cefepime", "key": "cefepime"}
+      ]
+    },
+    {
+      "id": "cefotaxime_sulbactam",
+      "components": [
+        {"type": "drug", "id": "cefotaxime_sulbactam", "key": "cefotaxime_sulbactam"}
+      ]
+    },
+    {
+      "id": "ertapenem",
+      "components": [
+        {"type": "drug", "id": "ertapenem", "key": "ertapenem"}
+      ]
+    },
+    {
+      "id": "imipenem",
+      "components": [
+        {"type": "drug", "id": "imipenem", "key": "imipenem"}
+      ]
+    },
+    {
+      "id": "meropenem",
+      "components": [
+        {"type": "drug", "id": "meropenem", "key": "meropenem"}
+      ]
+    },
+    {
+      "id": "biapenem",
+      "components": [
+        {"type": "drug", "id": "biapenem", "key": "biapenem"}
+      ]
+    },
+    {
+      "id": "cefoperazone_sulbactam",
+      "components": [
+        {"type": "drug", "id": "cefoperazone_sulbactam", "key": "cefoperazone_sulbactam"}
+      ]
+    },
+    {
+      "id": "cefepime_sulbactam",
+      "components": [
+        {"type": "drug", "id": "cefepime_sulbactam", "key": "cefepime_sulbactam"}
+      ]
+    },
+    {
+      "id": "fosfomycin_iv",
+      "components": [
+        {"type": "drug", "id": "fosfomycin_iv", "key": "fosfomycin_iv"}
+      ]
+    },
+    {
+      "id": "tigecycline",
+      "components": [
+        {"type": "drug", "id": "tigecycline", "key": "tigecycline"}
+      ]
+    },
+    {
+      "id": "polymyxin_b_tigecycline",
+      "components": [
+        {"type": "drug", "id": "polymyxin_b", "key": "polymyxin_b"},
+        {"type": "drug", "id": "tigecycline", "key": "tigecycline"}
+      ]
+    },
+    {
+      "id": "colistimethate_tigecycline",
+      "components": [
+        {"type": "drug", "id": "colistimethate", "key": "colistimethate"},
+        {"type": "drug", "id": "tigecycline", "key": "tigecycline"}
+      ]
+    },
+    {
+      "id": "ceftazidime_avibactam_aztreonam",
+      "components": [
+        {"type": "drug", "id": "ceftazidime_avibactam", "key": "ceftazidime_avibactam"},
+        {"type": "drug", "id": "aztreonam", "key": "aztreonam"}
+      ]
+    },
+    {
+      "id": "carbapenem_colistimethate_optional_tigecycline",
+      "components": [
+        {"type": "choice", "key": "component_1", "options": ["imipenem", "meropenem", "biapenem"]},
+        {"type": "drug", "id": "colistimethate", "key": "colistimethate"},
+        {"type": "drug", "id": "tigecycline", "key": "tigecycline", "optional": true}
+      ]
+    },
+    {
+      "id": "fluconazole",
+      "components": [
+        {"type": "unresolved", "key": "component_1", "reasonCode": "missing_local_dose"}
+      ]
+    },
+    {
+      "id": "micafungin",
+      "components": [
+        {"type": "unresolved", "key": "component_1", "reasonCode": "missing_local_dose"}
+      ]
+    },
+    {
+      "id": "cephalosporin_iii_metronidazole",
+      "components": [
+        {"type": "choice", "key": "ceph3", "options": ["cefotaxime", "ceftriaxone", "ceftazidime"]},
+        {"type": "drug", "id": "metronidazole", "key": "metronidazole"}
+      ]
+    },
+    {
+      "id": "fluoroquinolone_metronidazole",
+      "components": [
+        {"type": "choice", "key": "fquinolone", "options": ["levofloxacin"]},
+        {"type": "drug", "id": "metronidazole", "key": "metronidazole"}
+      ]
+    },
+    {
+      "id": "moxifloxacin_without_metronidazole",
+      "components": [
+        {"type": "unresolved", "key": "component_1", "reasonCode": "missing_local_dose"}
+      ]
+    },
+    {
+      "id": "carbapenem",
+      "components": [
+        {"type": "choice", "key": "carbapenem", "options": ["imipenem", "meropenem", "biapenem"]}
+      ],
+      "noteCode": "choose_carbapenem"
+    },
+    {
+      "id": "ceftazidime_avibactam_metronidazole_optional_aztreonam",
+      "components": [
+        {"type": "drug", "id": "ceftazidime_avibactam", "key": "ceftazidime_avibactam"},
+        {"type": "drug", "id": "metronidazole", "key": "metronidazole"},
+        {"type": "drug", "id": "aztreonam", "key": "aztreonam", "optional": true}
+      ]
+    },
+    {
+      "id": "linezolid",
+      "components": [
+        {"type": "drug", "id": "linezolid", "key": "linezolid"}
+      ]
+    },
+    {
+      "id": "nitrofuran",
+      "components": [
+        {"type": "unresolved", "key": "component_1", "reasonCode": "missing_named_local_dose", "copyId": "nitrofuran"}
+      ]
+    },
+    {
+      "id": "amikacin",
+      "components": [
+        {"type": "drug", "id": "amikacin", "key": "amikacin"}
+      ]
+    },
+    {
+      "id": "nitrofuran_amikacin",
+      "components": [
+        {"type": "unresolved", "key": "component_1", "reasonCode": "missing_named_local_dose", "copyId": "nitrofuran"},
+        {"type": "drug", "id": "amikacin", "key": "amikacin"}
+      ]
+    },
+    {
+      "id": "carbapenem_colistimethate",
+      "components": [
+        {"type": "choice", "key": "component_1", "options": ["imipenem", "meropenem", "biapenem"]},
+        {"type": "drug", "id": "colistimethate", "key": "colistimethate"}
+      ]
+    },
+    {
+      "id": "carbapenem_polymyxin_b",
+      "components": [
+        {"type": "choice", "key": "component_1", "options": ["imipenem", "meropenem", "biapenem"]},
+        {"type": "drug", "id": "polymyxin_b", "key": "polymyxin_b"}
+      ]
+    },
+    {
+      "id": "ceftazidime_avibactam_optional_aztreonam",
+      "components": [
+        {"type": "drug", "id": "ceftazidime_avibactam", "key": "ceftazidime_avibactam"},
+        {"type": "drug", "id": "aztreonam", "key": "aztreonam", "optional": true}
+      ]
+    },
+    {
+      "id": "polymyxin_b_fosfomycin",
+      "components": [
+        {"type": "drug", "id": "polymyxin_b", "key": "polymyxin_b"},
+        {"type": "drug", "id": "fosfomycin_iv", "key": "fosfomycin_iv"}
+      ]
+    },
+    {
+      "id": "clindamycin",
+      "components": [
+        {"type": "drug", "id": "clindamycin", "key": "clindamycin"}
+      ]
+    },
+    {
+      "id": "pazufloxacin",
+      "components": [
+        {"type": "unresolved", "key": "component_1", "reasonCode": "missing_named_local_dose", "copyId": "pazufloxacin"}
+      ]
+    },
+    {
+      "id": "cefuroxime",
+      "components": [
+        {"type": "unresolved", "key": "component_1", "reasonCode": "missing_named_local_dose", "copyId": "cefuroxime"}
+      ]
+    },
+    {
+      "id": "ampicillin_sulbactam_clindamycin",
+      "components": [
+        {"type": "drug", "id": "ampicillin_sulbactam", "key": "ampicillin_sulbactam"},
+        {"type": "drug", "id": "clindamycin", "key": "clindamycin"}
+      ]
+    },
+    {
+      "id": "cefepime_clindamycin",
+      "components": [
+        {"type": "drug", "id": "cefepime", "key": "cefepime"},
+        {"type": "drug", "id": "clindamycin", "key": "clindamycin"}
+      ]
+    },
+    {
+      "id": "ceftaroline_clindamycin",
+      "components": [
+        {"type": "drug", "id": "ceftaroline", "key": "ceftaroline"},
+        {"type": "drug", "id": "clindamycin", "key": "clindamycin"}
+      ]
+    },
+    {
+      "id": "meropenem_clindamycin",
+      "components": [
+        {"type": "drug", "id": "meropenem", "key": "meropenem"},
+        {"type": "drug", "id": "clindamycin", "key": "clindamycin"}
+      ]
+    },
+    {
+      "id": "meropenem_linezolid",
+      "components": [
+        {"type": "drug", "id": "meropenem", "key": "meropenem"},
+        {"type": "drug", "id": "linezolid", "key": "linezolid"}
+      ]
+    },
+    {
+      "id": "meropenem_tigecycline",
+      "components": [
+        {"type": "drug", "id": "meropenem", "key": "meropenem"},
+        {"type": "drug", "id": "tigecycline", "key": "tigecycline"}
+      ]
+    },
+    {
+      "id": "vancomycin",
+      "components": [
+        {"type": "drug", "id": "vancomycin", "key": "vancomycin"}
+      ]
+    },
+    {
+      "id": "carbapenem_polymyxin_b_linezolid",
+      "components": [
+        {"type": "choice", "key": "component_1", "options": ["imipenem", "meropenem", "biapenem"]},
+        {"type": "drug", "id": "polymyxin_b", "key": "polymyxin_b"},
+        {"type": "drug", "id": "linezolid", "key": "linezolid"}
+      ]
+    },
+    {
+      "id": "carbapenem_polymyxin_b_tigecycline",
+      "components": [
+        {"type": "choice", "key": "component_1", "options": ["imipenem", "meropenem", "biapenem"]},
+        {"type": "drug", "id": "polymyxin_b", "key": "polymyxin_b"},
+        {"type": "drug", "id": "tigecycline", "key": "tigecycline"}
+      ]
+    },
+    {
+      "id": "cefotaxime_macrolide",
+      "components": [
+        {"type": "drug", "id": "cefotaxime", "key": "cefotaxime"},
+        {"type": "choice", "key": "macrolide", "options": ["azithromycin", "clarithromycin"]}
+      ]
+    },
+    {
+      "id": "ceftriaxone_macrolide",
+      "components": [
+        {"type": "drug", "id": "ceftriaxone", "key": "ceftriaxone"},
+        {"type": "choice", "key": "macrolide", "options": ["azithromycin", "clarithromycin"]}
+      ]
+    },
+    {
+      "id": "ceftaroline_macrolide",
+      "components": [
+        {"type": "drug", "id": "ceftaroline", "key": "ceftaroline"},
+        {"type": "choice", "key": "macrolide", "options": ["azithromycin", "clarithromycin"]}
+      ]
+    },
+    {
+      "id": "respiratory_fq_optional_beta_lactam",
+      "components": [
+        {"type": "choice", "key": "respiratory_fq", "options": ["levofloxacin", "moxifloxacin"]},
+        {"type": "unresolved", "key": "beta_lactam", "optional": true, "reasonCode": "optional_beta_lactam"}
+      ]
+    },
+    {
+      "id": "carbapenem_second_line",
+      "components": [
+        {"type": "choice", "key": "carbapenem", "options": ["imipenem", "meropenem", "biapenem"]}
+      ],
+      "noteCode": "choose_carbapenem"
+    },
+    {
+      "id": "ceftriaxone_4g_daily",
+      "components": [
+        {"type": "drug", "id": "ceftriaxone", "key": "ceftriaxone"}
+      ],
+      "noteCode": "ceftriaxone_source_discrepancy"
+    },
+    {
+      "id": "cefotaxime_or_sulbactam",
+      "components": [
+        {"type": "choice", "key": "cefotaxime_or_sulbactam", "options": ["cefotaxime", "cefotaxime_sulbactam"], "defaultValue": "cefotaxime"}
+      ]
+    },
+    {
+      "id": "cefepime_or_sulbactam",
+      "components": [
+        {"type": "choice", "key": "cefepime_or_sulbactam", "options": ["cefepime", "cefepime_sulbactam"], "defaultValue": "cefepime"}
+      ]
+    },
+    {
+      "id": "ceftaroline",
+      "components": [
+        {"type": "drug", "id": "ceftaroline", "key": "ceftaroline"}
+      ]
+    },
+    {
+      "id": "colistimethate_optional_carbapenem_optional_tigecycline",
+      "components": [
+        {"type": "drug", "id": "colistimethate", "key": "colistimethate"},
+        {"type": "choice", "key": "carbapenem", "options": ["imipenem", "meropenem", "biapenem"], "optional": true},
+        {"type": "drug", "id": "tigecycline", "key": "tigecycline", "optional": true}
+      ]
+    }
+  ],
+  "display": {
+    "regimens": {
+      "cefazolin": "Цефазолин",
+      "amoxicillin_clavulanate": "Амоксициллин/клавуланат",
+      "ampicillin_sulbactam": "Ампициллин/сульбактам",
+      "levofloxacin": "Левофлоксацин",
+      "moxifloxacin": "Моксифлоксацин",
+      "metronidazole": "Метронидазол",
+      "cefotaxime": "Цефотаксим",
+      "ceftriaxone": "Цефтриаксон",
+      "cefepime": "Цефепим",
+      "cefotaxime_sulbactam": "Цефотаксим/сульбактам",
+      "ertapenem": "Эртапенем",
+      "imipenem": "Имипенем",
+      "meropenem": "Меропенем",
+      "biapenem": "Биапенем",
+      "cefoperazone_sulbactam": "Цефоперазон/сульбактам",
+      "cefepime_sulbactam": "Цефепим/сульбактам",
+      "fosfomycin_iv": "Фосфомицин",
+      "tigecycline": "Тигециклин",
+      "polymyxin_b_tigecycline": "Полимиксин B + тигециклин",
+      "colistimethate_tigecycline": "Колистиметат натрия + тигециклин",
+      "ceftazidime_avibactam_aztreonam": "Цефтазидим/авибактам + азтреонам",
+      "carbapenem_colistimethate_optional_tigecycline": "Карбапенем 2-й группы + колистиметат натрия ± тигециклин",
+      "fluconazole": "Флуконазол",
+      "micafungin": "Микафунгин",
+      "cephalosporin_iii_metronidazole": "Цефалоспорин III поколения + метронидазол",
+      "fluoroquinolone_metronidazole": "Фторхинолон + метронидазол (кроме моксифлоксацина)",
+      "moxifloxacin_without_metronidazole": "Моксифлоксацин без метронидазола",
+      "carbapenem": "Карбапенемы 2-й группы",
+      "ceftazidime_avibactam_metronidazole_optional_aztreonam": "Цефтазидим/авибактам + метронидазол ± азтреонам",
+      "linezolid": "Линезолид",
+      "nitrofuran": "Нитрофуран",
+      "amikacin": "Амикацин",
+      "nitrofuran_amikacin": "Нитрофуран + амикацин",
+      "carbapenem_colistimethate": "Карбапенем 2-й группы + колистиметат натрия",
+      "carbapenem_polymyxin_b": "Карбапенем 2-й группы + полимиксин B",
+      "ceftazidime_avibactam_optional_aztreonam": "Цефтазидим/авибактам ± азтреонам",
+      "polymyxin_b_fosfomycin": "Полимиксин B + фосфомицин",
+      "clindamycin": "Клиндамицин",
+      "pazufloxacin": "Пазуфлоксацин",
+      "cefuroxime": "Цефуроксим",
+      "ampicillin_sulbactam_clindamycin": "Ампициллин/сульбактам + клиндамицин",
+      "cefepime_clindamycin": "Цефепим + клиндамицин",
+      "ceftaroline_clindamycin": "Цефтаролин + клиндамицин",
+      "meropenem_clindamycin": "Меропенем + клиндамицин",
+      "meropenem_linezolid": "Меропенем + линезолид",
+      "meropenem_tigecycline": "Меропенем + тигециклин",
+      "vancomycin": "Ванкомицин",
+      "carbapenem_polymyxin_b_linezolid": "Карбапенем 2-й группы + полимиксин B + линезолид",
+      "carbapenem_polymyxin_b_tigecycline": "Карбапенем 2-й группы + полимиксин B + тигециклин",
+      "cefotaxime_macrolide": "Цефотаксим + макролид",
+      "ceftriaxone_macrolide": "Цефтриаксон + макролид",
+      "ceftaroline_macrolide": "Цефтаролин + макролид",
+      "respiratory_fq_optional_beta_lactam": "Респираторный фторхинолон ± бета-лактам (левофлоксацин или моксифлоксацин)",
+      "carbapenem_second_line": "Карбапенемы 2-й группы как вторая линия",
+      "ceftriaxone_4g_daily": "Цефтриаксон 4 г/сут",
+      "cefotaxime_or_sulbactam": "Цефотаксим ± сульбактам",
+      "cefepime_or_sulbactam": "Цефепим ± сульбактам",
+      "ceftaroline": "Цефтаролин",
+      "colistimethate_optional_carbapenem_optional_tigecycline": "Колистиметат натрия в/в и/или ингаляционно + карбапенем 2-й группы и/или тигециклин"
+    },
+    "components": {
+      "carbapenem_colistimethate_optional_tigecycline": {
+        "component_1": "Карбапенем 2-й группы"
+      },
+      "fluconazole": {
+        "component_1": "Флуконазол"
+      },
+      "micafungin": {
+        "component_1": "Микафунгин"
+      },
+      "cephalosporin_iii_metronidazole": {
+        "ceph3": "Цефалоспорин III поколения"
+      },
+      "fluoroquinolone_metronidazole": {
+        "fquinolone": "Фторхинолон (кроме моксифлоксацина)"
+      },
+      "moxifloxacin_without_metronidazole": {
+        "component_1": "Моксифлоксацин без метронидазола"
+      },
+      "carbapenem": {
+        "carbapenem": "Карбапенем 2-й группы"
+      },
+      "nitrofuran": {
+        "component_1": "Нитрофуран"
+      },
+      "nitrofuran_amikacin": {
+        "component_1": "Нитрофуран"
+      },
+      "carbapenem_colistimethate": {
+        "component_1": "Карбапенем 2-й группы"
+      },
+      "carbapenem_polymyxin_b": {
+        "component_1": "Карбапенем 2-й группы"
+      },
+      "pazufloxacin": {
+        "component_1": "Пазуфлоксацин"
+      },
+      "cefuroxime": {
+        "component_1": "Цефуроксим"
+      },
+      "carbapenem_polymyxin_b_linezolid": {
+        "component_1": "Карбапенем 2-й группы"
+      },
+      "carbapenem_polymyxin_b_tigecycline": {
+        "component_1": "Карбапенем 2-й группы"
+      },
+      "cefotaxime_macrolide": {
+        "macrolide": "Макролид"
+      },
+      "ceftriaxone_macrolide": {
+        "macrolide": "Макролид"
+      },
+      "ceftaroline_macrolide": {
+        "macrolide": "Макролид"
+      },
+      "respiratory_fq_optional_beta_lactam": {
+        "respiratory_fq": "Респираторный фторхинолон",
+        "beta_lactam": "Возможный бета-лактамный компонент"
+      },
+      "carbapenem_second_line": {
+        "carbapenem": "Карбапенем 2-й группы"
+      },
+      "cefotaxime_or_sulbactam": {
+        "cefotaxime_or_sulbactam": "Вариант цефотаксима"
+      },
+      "cefepime_or_sulbactam": {
+        "cefepime_or_sulbactam": "Вариант цефепима"
+      },
+      "colistimethate_optional_carbapenem_optional_tigecycline": {
+        "carbapenem": "Карбапенем 2-й группы"
+      }
+    }
+  }
+}

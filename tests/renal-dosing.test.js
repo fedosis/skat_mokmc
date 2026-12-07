@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const data = require('../data/renal-dosing-v1.json');
 const Renal = require('../renal-engine.js');
 
-const dose = (id, crcl, options={}) => Renal.calculateDose(data,id,crcl,options);
+const P = require('../presentation.js');
+const dose = (id, crcl, options={}) => P.adjustmentView(Renal.calculateDose(data,id,crcl,options),null,data);
 const has = (result, text) => result.lines.some(x => x.includes(text));
 
 test('renal source data contains exactly 36 drugs with agreed status counts',()=>{
@@ -201,7 +202,7 @@ test('known kidney function accepts CrCl and either indexed or absolute eGFR wit
  const indexed=f({...base,metric:'egfr_indexed'});
  assert.equal(indexed.ok,true);
  assert.equal(indexed.crcl,35);
- assert.equal(indexed.unit,'мл/мин/1,73 м²');
+ assert.equal(P.kidneyFunctionView(indexed).unit,'мл/мин/1,73 м²');
  assert.equal(indexed.sourceMetric,'egfr_indexed');
  const crcl=f({...base,metric:'crcl'});
  assert.equal(crcl.ok,true);
@@ -215,56 +216,56 @@ test('known kidney function accepts CrCl and either indexed or absolute eGFR wit
 
 
 test('MDRD-4 IDMS is calculated independently alongside Cockcroft-Gault',()=>{
- const cg=RenalDoseEngine.calculateCockcroftGault({sex:'male',age:60,weightKg:70,creatinine:88.4,creatinineUnit:'umol',stable:true,dialysis:false});
- const egfr=RenalDoseEngine.calculateMDRD({sex:'male',age:60,creatinine:88.4,creatinineUnit:'umol',stable:true,dialysis:false});
+ const cg=Renal.calculateCockcroftGault({sex:'male',age:60,weightKg:70,creatinine:88.4,creatinineUnit:'umol',stable:true,dialysis:false});
+ const egfr=Renal.calculateMDRD({sex:'male',age:60,creatinine:88.4,creatinineUnit:'umol',stable:true,dialysis:false});
  assert.equal(cg.ok,true);
  assert.equal(egfr.ok,true);
- assert.equal(cg.egfrMdrd.displayEGFR,egfr.displayEGFR);
- assert.equal(egfr.unit,'мл/мин/1,73 м²');
- assert.equal(egfr.formula,'MDRD-4 (IDMS, стандартная ветвь)');
+ assert.equal(P.kidneyFunctionView(cg.egfrMdrd).displayEGFR,P.kidneyFunctionView(egfr).displayEGFR);
+ assert.equal(P.kidneyFunctionView(egfr).unit,'мл/мин/1,73 м²');
+ assert.equal(P.kidneyFunctionView(egfr).formula,'MDRD-4 (IDMS, стандартная ветвь)');
  assert.ok(Math.abs(egfr.egfr-(175*Math.pow(1,-1.154)*Math.pow(60,-0.203)))<0.001);
- const female=RenalDoseEngine.calculateMDRD({sex:'female',age:60,creatinine:1,creatinineUnit:'mgdl',stable:true,dialysis:false});
+ const female=Renal.calculateMDRD({sex:'female',age:60,creatinine:1,creatinineUnit:'mgdl',stable:true,dialysis:false});
  assert.ok(Math.abs(female.egfr-egfr.egfr*0.742)<0.001);
 });
 
 test('MDRD optionally reports absolute eGFR after BSA de-indexing',()=>{
- const x=RenalDoseEngine.calculateMDRD({sex:'male',age:60,creatinine:1,creatinineUnit:'mgdl',stable:true,dialysis:false,bsa:1.2});
+ const x=Renal.calculateMDRD({sex:'male',age:60,creatinine:1,creatinineUnit:'mgdl',stable:true,dialysis:false,bsa:1.2});
  assert.ok(Math.abs(x.egfrAbsolute-x.egfr*1.2/1.73)<0.001);
- assert.equal(x.unit,'мл/мин/1,73 м²');
- assert.ok(x.displayEGFRAbsolute>0);
+ assert.equal(P.kidneyFunctionView(x).unit,'мл/мин/1,73 м²');
+ assert.ok(P.kidneyFunctionView(x).displayEGFRAbsolute>0);
 });
 
 test('renal metric routing prefers the requested measure and falls back 1:1 when it is absent',()=>{
  const both={crcl:42,egfrMdrd:{egfr:35,egfrAbsolute:24}};
- const crcl=RenalDoseEngine.selectRenalMetric({renalBasis:'crcl_absolute'},both);
- const indexed=RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},both);
- const absolute=RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_absolute_mdrd'},both);
+ const crcl=Renal.selectRenalMetric({renalBasis:'crcl_absolute'},both);
+ const indexed=Renal.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},both);
+ const absolute=Renal.selectRenalMetric({renalBasis:'egfr_absolute_mdrd'},both);
  assert.equal(crcl.value,42); assert.equal(crcl.approximate,false);
  assert.equal(indexed.value,35); assert.equal(indexed.approximate,false);
  assert.equal(absolute.value,24); assert.equal(absolute.approximate,false);
 
  const onlyCrcl={crcl:42};
- const crclToIndexed=RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},onlyCrcl);
- const crclToAbsolute=RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_absolute_mdrd'},onlyCrcl);
+ const crclToIndexed=Renal.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},onlyCrcl);
+ const crclToAbsolute=Renal.selectRenalMetric({renalBasis:'egfr_absolute_mdrd'},onlyCrcl);
  assert.equal(crclToIndexed.value,42); assert.equal(crclToIndexed.approximate,true);
  assert.equal(crclToAbsolute.value,42); assert.equal(crclToAbsolute.approximate,true);
 
- const directIndexed=RenalDoseEngine.acceptKnownRenalFunction({stable:true,dialysis:false,metric:'egfr_indexed',value:35});
- const indexedToCrcl=RenalDoseEngine.selectRenalMetric({renalBasis:'crcl_absolute'},directIndexed);
- const directCrcl=RenalDoseEngine.acceptKnownRenalFunction({stable:true,dialysis:false,metric:'crcl',value:42});
- const crclToIndexedDirect=RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},directCrcl);
- const directAbsolute=RenalDoseEngine.acceptKnownRenalFunction({stable:true,dialysis:false,metric:'egfr_absolute',value:30});
- const absoluteToIndexed=RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},directAbsolute);
+ const directIndexed=Renal.acceptKnownRenalFunction({stable:true,dialysis:false,metric:'egfr_indexed',value:35});
+ const indexedToCrcl=Renal.selectRenalMetric({renalBasis:'crcl_absolute'},directIndexed);
+ const directCrcl=Renal.acceptKnownRenalFunction({stable:true,dialysis:false,metric:'crcl',value:42});
+ const crclToIndexedDirect=Renal.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},directCrcl);
+ const directAbsolute=Renal.acceptKnownRenalFunction({stable:true,dialysis:false,metric:'egfr_absolute',value:30});
+ const absoluteToIndexed=Renal.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},directAbsolute);
  assert.equal(indexedToCrcl.value,35); assert.equal(indexedToCrcl.approximate,true);
  assert.equal(crclToIndexedDirect.value,42); assert.equal(crclToIndexedDirect.approximate,true);
  assert.equal(absoluteToIndexed.value,30); assert.equal(absoluteToIndexed.approximate,true);
 
- assert.equal(RenalDoseEngine.selectRenalMetric({renalBasis:'unresolved_indexed_units'},both).ok,false);
- assert.equal(RenalDoseEngine.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},{egfrIndexed:{egfr:35}}).approximate,false);
+ assert.equal(Renal.selectRenalMetric({renalBasis:'unresolved_indexed_units'},both).ok,false);
+ assert.equal(Renal.selectRenalMetric({renalBasis:'egfr_indexed_mdrd'},{egfrIndexed:{egfr:35}}).approximate,false);
 });
 
 test('MDRD is blocked for unstable creatinine and dialysis',()=>{
  const base={sex:'male',age:60,creatinine:1,creatinineUnit:'mgdl'};
- assert.equal(RenalDoseEngine.calculateMDRD({...base,stable:false,dialysis:false}).ok,false);
- assert.equal(RenalDoseEngine.calculateMDRD({...base,stable:true,dialysis:true}).ok,false);
+ assert.equal(Renal.calculateMDRD({...base,stable:false,dialysis:false}).ok,false);
+ assert.equal(Renal.calculateMDRD({...base,stable:true,dialysis:true}).ok,false);
 });
