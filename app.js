@@ -41,7 +41,7 @@
   function go(screen) { history.push(state.screen); state.screen = screen; render(); }
   function back() { if (!history.length) return reset(); state.screen = history.pop(); render(); }
   function renalDefaults() {
-    return {method:"cg",metric:"egfr_indexed",knownValue:"",approximateConfirmed:false,sex:"",age:"",weightKg:"",creatinine:"",stable:false,dialysis:false};
+    return {method:"cg",metric:"egfr_indexed",knownValue:"",approximateConfirmed:false,sex:"",age:"",weightKg:"",creatinine:""};
   }
   function reset() { history = []; state = {screen:"home", answers:{}, renalForm:renalDefaults()}; render(); }
   function stepNumber() {
@@ -355,8 +355,6 @@
       if (val("renal-weight") !== undefined) f.weightKg = val("renal-weight");
       if (val("renal-creatinine") !== undefined) f.creatinine = val("renal-creatinine");
     }
-    f.stable = isChecked("renal-stable");
-    f.dialysis = isChecked("renal-dialysis");
     return f;
   }
 
@@ -384,13 +382,7 @@
       body += '<div class="field"><label for="renal-creatinine">Креатинин, мкмоль/л</label><input id="renal-creatinine" type="number" min="0.01" step="any" inputmode="decimal" value="' + esc(form.creatinine) + '"></div>';
       body += '</div>';
     }
-    body += '<div class="choices">' + checkboxState("renal-stable", "Креатинин стабилен", form.stable) +
-      checkboxState("renal-dialysis", "Программный диализ / ЗПТ", form.dialysis) + '</div>';
-    const restrictions = [];
-    if (!form.stable) restrictions.push("Нестабильный креатинин: пересчёт по КК/СКФ не применяется.");
-    if (form.dialysis) restrictions.push("Диализ / ЗПТ: пересчёт по КК/СКФ не применяется.");
-    if (restrictions.length) body += '<ul class="renal-limit-warning" role="status">' +
-      restrictions.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    body += '<p class="renal-limit-warning" role="note">Пересчёт по КК/СКФ не применяется при нестабильном креатинине и диализе/ЗПТ.</p>';
     if (state.renalError) body += '<div class="alert alert-danger" role="alert">' + esc(state.renalError) + '</div>';
     panel("Пересчёт доз по КК / СКФ", "", body,
       button("Назад к дозам", "back") + button("Рассчитать и вернуться к схеме", "renal-calc", null, true), "Коррекция по КК");
@@ -611,7 +603,7 @@
   app.addEventListener("change", event => {
     const input = event.target;
     if (!input) return;
-    if (["renal-stable","renal-dialysis","renal-metric"].includes(input.id)) {
+    if (input.id === "renal-metric") {
       captureRenalForm();
       render();
       return;
@@ -742,11 +734,11 @@
       const form = captureRenalForm();
       const crcl = form.method === "direct" ? window.RenalDoseEngine.acceptKnownRenalFunction({
         metric:form.metric,value:form.knownValue,approximateConfirmed:form.approximateConfirmed,
-        stable:form.stable,dialysis:form.dialysis
+        stable:true,dialysis:false
       }) : window.RenalDoseEngine.calculateCockcroftGault({
         sex:form.sex, age:Number(form.age), weightKg:Number(form.weightKg),
         creatinine:Number(form.creatinine), creatinineUnit:"umol",
-        stable:form.stable, dialysis:form.dialysis
+        stable:true, dialysis:false
       });
       if (!crcl.ok) { state.renalError = crcl.error; return render(); }
       state.renalCrcl = crcl;
