@@ -31,7 +31,7 @@ ABX Navigator — автоматическая проверка маршруто
 MDRD-4 (IDMS):
 eGFR = 175 × Scr(mg/dL)^−1.154 × age^−0.203 × 0.742 (female; 1.0 male).
 For creatinine in µmol/L, Scr(mg/dL) = Scr(µmol/L) / 88.4.
-Output is indexed to 1.73 m². No race coefficient is applied. The formula assumes an IDMS-standardized serum creatinine. If BSA is entered, absolute eGFR is also calculated as indexed eGFR × BSA / 1.73.
+Output is indexed to 1.73 m². The non-Black MDRD branch is used (without the 1.212 multiplier); MDRD is not a race-free equation. The formula assumes an IDMS-standardized serum creatinine. If BSA is entered, absolute eGFR is also calculated as indexed eGFR × BSA / 1.73.
 
 MDRD is not a universal replacement for Cockcroft–Gault. NIDDK lists MDRD among previous eGFR equations and recommends race-free CKD-EPI equations for contemporary eGFR reporting; KDIGO 2024 supports validated eGFR equations for most drug-dosing situations and advises non-indexed eGFR in extremes of body size where appropriate. This calculator uses MDRD as a parallel, source-specific estimate, not as the default renal metric for every antibiotic.
 
