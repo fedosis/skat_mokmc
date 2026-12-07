@@ -110,50 +110,71 @@
   function selectRenalMetric(drug, kidneyFunction) {
     const basis = drug && drug.renalBasis ? drug.renalBasis : "crcl_absolute";
     const k = kidneyFunction || {};
-    if (basis === "crcl_absolute") {
-      const value = Number(k.crcl);
-      return Number.isFinite(value) ? {ok:true,value,basis,unit:"мл/мин",label:"КК Cockcroft–Gault"} : {ok:false,error:"Нет рассчитанного абсолютного КК."};
+    const definitions = {
+      crcl_absolute: {unit:"мл/мин",label:"КК Cockcroft–Gault"},
+      egfr_indexed_mdrd: {unit:"мл/мин/1,73 м²",label:"СКФ MDRD (индексированная)"},
+      egfr_absolute_mdrd: {unit:"мл/мин",label:"СКФ MDRD (абсолютная)"}
+    };
+    const target = definitions[basis];
+    if (!target) return {ok:false,error:"Метод/единицы коррекции для этого препарата не верифицированы."};
+    const finite = value => value !== null && value !== undefined && String(value).trim() !== "" && Number.isFinite(Number(value));
+    const candidates = [];
+    if (k.sourceMetric) {
+      const sourceMap = {
+        crcl:"crcl_absolute",
+        egfr_indexed:"egfr_indexed_mdrd",
+        egfr_absolute:"egfr_absolute_mdrd"
+      };
+      const sourceBasis = sourceMap[k.sourceMetric];
+      const sourceValue = finite(k.sourceValue) ? Number(k.sourceValue) : (finite(k.inputValue) ? Number(k.inputValue) : null);
+      if (sourceBasis && sourceValue !== null) {
+        const labels = {
+          crcl_absolute:"Введённый КК",
+          egfr_indexed_mdrd:"Введённая индексированная СКФ",
+          egfr_absolute_mdrd:"Введённая абсолютная СКФ"
+        };
+        candidates.push({basis:sourceBasis,value:sourceValue,label:labels[sourceBasis],unit:definitions[sourceBasis].unit});
+      }
+    } else {
+      if (finite(k.crcl)) candidates.push({basis:"crcl_absolute",value:Number(k.crcl),label:"КК Cockcroft–Gault",unit:"мл/мин"});
+      if (finite(k.egfrMdrd && k.egfrMdrd.egfr)) candidates.push({basis:"egfr_indexed_mdrd",value:Number(k.egfrMdrd.egfr),label:"СКФ MDRD (индексированная)",unit:"мл/мин/1,73 м²"});
+      if (finite(k.egfrMdrd && k.egfrMdrd.egfrAbsolute)) candidates.push({basis:"egfr_absolute_mdrd",value:Number(k.egfrMdrd.egfrAbsolute),label:"СКФ MDRD (абсолютная)",unit:"мл/мин"});
+      if (finite(k.egfrIndexed && k.egfrIndexed.egfr)) candidates.push({basis:"egfr_indexed_mdrd",value:Number(k.egfrIndexed.egfr),label:"Введённая индексированная СКФ",unit:"мл/мин/1,73 м²"});
+      if (finite(k.egfrAbsolute && k.egfrAbsolute.egfr)) candidates.push({basis:"egfr_absolute_mdrd",value:Number(k.egfrAbsolute.egfr),label:"Введённая абсолютная СКФ",unit:"мл/мин"});
     }
-    if (basis === "egfr_indexed_mdrd") {
-      const value = Number(k.egfrMdrd && k.egfrMdrd.egfr);
-      return Number.isFinite(value) ? {ok:true,value,basis,unit:"мл/мин/1,73 м²",label:"СКФ MDRD"} : {ok:false,error:"Для этой инструкции требуется расчёт СКФ MDRD."};
+    const exact = candidates.find(item => item.basis === basis);
+    if (exact) return {ok:true,value:exact.value,basis,unit:target.unit,label:target.label,sourceLabel:exact.label,sourceUnit:exact.unit,approximate:false};
+    const fallbackOrder = {
+      crcl_absolute:["egfr_indexed_mdrd","egfr_absolute_mdrd"],
+      egfr_indexed_mdrd:["crcl_absolute","egfr_absolute_mdrd"],
+      egfr_absolute_mdrd:["crcl_absolute","egfr_indexed_mdrd"]
+    }[basis] || [];
+    const fallback = fallbackOrder.map(source => candidates.find(item => item.basis === source)).find(Boolean);
+    if (fallback) {
+      return {ok:true,value:fallback.value,basis,unit:target.unit,label:target.label,sourceLabel:fallback.label,sourceUnit:fallback.unit,approximate:true};
     }
-    if (basis === "egfr_absolute_mdrd") {
-      const value = Number(k.egfrMdrd && k.egfrMdrd.egfrAbsolute);
-      return Number.isFinite(value) ? {ok:true,value,basis,unit:"мл/мин",label:"Абсолютная СКФ MDRD"} : {ok:false,error:"Для этой инструкции требуется СКФ MDRD и площадь поверхности тела."};
-    }
-    return {ok:false,error:"Метод/единицы коррекции для этого препарата не верифицированы."};
+    return {ok:false,error:"Нет доступного показателя функции почек для расчёта дозы."};
   }
 
   function acceptKnownRenalFunction(input) {
     const x = input || {};
     const fail = (code,error) => ({ok:false,code,error});
-    if (x.stable !== true) return fail("unstable","Автоматический расчёт запрещён: подтвердите стабильную функцию почек, без ОПП.");
+    if (x.stable !== true) return fail("unstable","Автоматический расчёт запрещён: функция почек должна быть стабильной, без ОПП.");
     if (x.dialysis === true) return fail("dialysis","ЗПТ/диализ не входят в автоматический сценарий.");
     if (!["crcl","egfr_absolute","egfr_indexed"].includes(x.metric)) return fail("metric","Укажите тип показателя функции почек.");
     if (x.value == null || String(x.value).trim() === "" || !Number.isFinite(Number(x.value)) || Number(x.value) < 0) return fail("value","Введите неотрицательное числовое значение КК или СКФ.");
-    let k=Number(x.value), approximate=false;
-    const egfr=x.metric !== "crcl";
-    if (x.metric === "egfr_indexed") {
-      if (x.bsa != null && String(x.bsa).trim() !== "") {
-        const bsa=Number(x.bsa);
-        if (!Number.isFinite(bsa) || bsa<=0) return fail("bsa","Введите положительную площадь поверхности тела в м².");
-        k=k*bsa/1.73;
-      } else {
-        if (x.approximateConfirmed !== true) return fail("approximation","Подтвердите использование индексированной СКФ как приближения абсолютного КК.");
-        approximate=true;
-      }
-    }
-    if (!Number.isFinite(k)) return fail("value","Некорректное значение функции почек.");
-    const indexedValue = egfr && x.metric === "egfr_indexed" ? Number(x.value) : null;
-    const absoluteValue = egfr ? (x.metric === "egfr_absolute" ? Number(x.value) : (x.bsa != null && String(x.bsa).trim() !== "" ? k : null)) : null;
-    const outputUnit = egfr && x.metric === "egfr_indexed" && (x.bsa == null || String(x.bsa).trim() === "") ? "мл/мин/1,73 м²" : "мл/мин";
-    return {ok:true,crcl:k,displayCrCl:round(k,1),unit:outputUnit,indexed:outputUnit==="мл/мин/1,73 м²",metric:x.metric,
-      inputValue:Number(x.value),approximate,egfr,
-      egfrIndexed:indexedValue == null ? null : {egfr:indexedValue,displayEGFR:round(indexedValue,1),unit:"мл/мин/1,73 м²"},
-      egfrAbsolute:absoluteValue == null ? null : {egfr:absoluteValue,displayEGFR:round(absoluteValue,1),unit:"мл/мин"},
-      formula:egfr ? (x.metric === "egfr_indexed" && (x.bsa == null || String(x.bsa).trim() === "") ? "Введённая индексированная СКФ" : "Абсолютная СКФ") : "Введённый КК",
-      note:egfr ? "Введённая СКФ используется только как тот показатель, который указан в источнике конкретного препарата. Не приравнивайте индексированную СКФ к абсолютному КК без обоснования." : "Использован введённый абсолютный КК."};
+    const value = Number(x.value);
+    const egfr = x.metric !== "crcl";
+    const unit = x.metric === "egfr_indexed" ? "мл/мин/1,73 м²" : "мл/мин";
+    const formula = x.metric === "crcl" ? "Введённый КК" : x.metric === "egfr_indexed" ? "Введённая индексированная СКФ" : "Введённая абсолютная СКФ";
+    return {
+      ok:true,crcl:value,displayCrCl:round(value,1),unit,indexed:x.metric === "egfr_indexed",
+      metric:x.metric,sourceMetric:x.metric,sourceValue:value,inputValue:value,egfr,
+      egfrIndexed:x.metric === "egfr_indexed" ? {egfr:value,displayEGFR:round(value,1),unit} : null,
+      egfrAbsolute:x.metric === "egfr_absolute" ? {egfr:value,displayEGFR:round(value,1),unit} : null,
+      formula,
+      note:"Введённый показатель используется по исходному числовому значению; если для правила препарата требуется другой показатель, допускается приближённая подстановка 1:1 для первичной коррекции дозы."
+    };
   }
 
   function calculateDose(data, drugId, crcl, options) {
