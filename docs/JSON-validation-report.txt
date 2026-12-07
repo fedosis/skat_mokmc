@@ -1,6 +1,6 @@
 ABX Navigator — автоматическая проверка маршрутов, модели, дозировок и UI
 
-Последняя проверенная ревизия кода: 7c28ba1c3d6574c7a0c5d00cfd199dd1c85045c8
+Последняя проверенная ревизия кода: 3a22a0e155f79031fc9c371f19ad71083f2c2d43
 Дата: 2026-12-07
 
 {
@@ -18,12 +18,12 @@ ABX Navigator — автоматическая проверка маршруто
     "node": "22",
     "passed": 80,
     "failed": 0,
-    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47721491854"
+    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47722016566"
   },
-  "GitHub_Pages_deployment": "PENDING at time of report update",
+  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47722015695",
   "clinical_validation": "NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
-  "result": "80_AUTOMATED_TESTS_PASS — PARALLEL_CG_AND_MDRD_IMPLEMENTED — PAGES_DEPLOYMENT_PENDING — CLINICAL_VALIDATION_PENDING"
+  "result": "80_AUTOMATED_TESTS_PASS — PARALLEL_CG_AND_MDRD_IMPLEMENTED — GITHUB_PAGES_DEPLOYED — CLINICAL_VALIDATION_PENDING"
 }
 
 ## Formula and scope
