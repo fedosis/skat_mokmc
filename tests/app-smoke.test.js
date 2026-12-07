@@ -247,3 +247,40 @@ test('± sulbactam displays a single selected regimen and switches to fixed-comb
   assert.doesNotMatch(ui.app.innerHTML,/Сульбактам \(компонент комбинации\)/);
   assert.doesNotMatch(ui.app.innerHTML,/2 г 3–4 раза в сутки с интервалом 6–8 часов/);
 });
+
+
+test('direct indexed eGFR shortcut returns to the same regimen without patient demographics', async () => {
+  const ui=await createApp();
+  await reachCommunityUtiOther(ui);
+  ui.click('select-scheme','0|2');
+  ui.select('scheme-regimen-levofloxacin','500_q24',true);
+  ui.click('renal-open');
+  ui.click('renal-method','direct');
+  assert.match(ui.app.innerHTML,/Ввести готовый КК \/ СКФ/);
+  ui.select('renal-metric','egfr_indexed');
+  ui.number('renal-known',25);
+  ui.check('renal-stable');
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/подтвердите приближение/);
+  ui.check('renal-approximate');
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/КК ≈ индексированная СКФ: 25 мл\/мин/);
+  assert.match(ui.app.innerHTML,/Затем 250 мг q24 ч/);
+  assert.match(ui.app.innerHTML,/Условная коррекция по КК/);
+});
+
+test('direct indexed eGFR with BSA is converted before the existing dose rule', async () => {
+  const ui=await createApp();
+  await reachCommunityUtiOther(ui);
+  ui.click('select-scheme','0|2');
+  ui.select('scheme-regimen-levofloxacin','500_q24',true);
+  ui.click('renal-open');
+  ui.click('renal-method','direct');
+  ui.select('renal-metric','egfr_indexed');
+  ui.number('renal-known',25);
+  ui.number('renal-bsa',1.2);
+  ui.check('renal-stable');
+  ui.click('renal-calc');
+  assert.match(ui.app.innerHTML,/Абсолютная СКФ: 17.3 мл\/мин/);
+  assert.match(ui.app.innerHTML,/Затем 125 мг q24 ч/);
+});
