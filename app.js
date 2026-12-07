@@ -745,7 +745,7 @@
         stable:form.stable,dialysis:form.dialysis
       }) : window.RenalDoseEngine.calculateCockcroftGault({
         sex:form.sex, age:Number(form.age), weightKg:Number(form.weightKg),
-        creatinine:Number(form.creatinine), creatinineUnit:form.creatinineUnit,
+        creatinine:Number(form.creatinine), creatinineUnit:form.creatinineUnit,bsa:form.bsa,
         stable:form.stable, dialysis:form.dialysis
       });
       if (!crcl.ok) { state.renalError = crcl.error; return render(); }
