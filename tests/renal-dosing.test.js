@@ -215,7 +215,7 @@ test('MDRD-4 IDMS is calculated independently alongside Cockcroft-Gault',()=>{
  assert.equal(egfr.ok,true);
  assert.equal(cg.egfrMdrd.displayEGFR,egfr.displayEGFR);
  assert.equal(egfr.unit,'мл/мин/1,73 м²');
- assert.equal(egfr.formula,'MDRD-4 (IDMS, без расового коэффициента)');
+ assert.equal(egfr.formula,'MDRD-4 (IDMS, стандартная ветвь)');
  assert.ok(Math.abs(egfr.egfr-(175*Math.pow(1,-1.154)*Math.pow(60,-0.203)))<0.001);
  const female=RenalDoseEngine.calculateMDRD({sex:'female',age:60,creatinine:1,creatinineUnit:'mgdl',stable:true,dialysis:false});
  assert.ok(Math.abs(female.egfr-egfr.egfr*0.742)<0.001);
