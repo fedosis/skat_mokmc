@@ -264,7 +264,7 @@ test('direct indexed eGFR shortcut returns to the same regimen without patient d
   assert.match(ui.app.innerHTML,/подтвердите приближение/);
   ui.check('renal-approximate');
   ui.click('renal-calc');
-  assert.match(ui.app.innerHTML,/КК ≈ индексированная СКФ: 25 мл\/мин/);
+  assert.match(ui.app.innerHTML,/Введённая индексированная СКФ: 25 мл\/мин\/1,73 м²/);
   assert.match(ui.app.innerHTML,/Затем 250 мг q24 ч/);
   assert.match(ui.app.innerHTML,/Условная коррекция по КК/);
 });
