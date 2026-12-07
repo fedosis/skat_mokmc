@@ -1,80 +1,60 @@
 ABX Navigator — автоматическая проверка маршрутов, модели, дозировок и UI
 
-Последняя проверенная ревизия кода: a159234bbb29cd4efafe4222956fa8fd6da4d33c
+Последняя проверенная ревизия кода: 7c28ba1c3d6574c7a0c5d00cfd199dd1c85045c8
 Дата: 2026-12-07
 
 {
-  "json_parse": "PASS",
-  "five_localizations": "PASS",
-  "four_patient_types_per_localization": "PASS",
-  "source_mapping": "PASS",
-  "SKAT_routes_and_MOKMC_filter_policy": "PASS",
-  "SEP_IIIa_cefoperazone_sulbactam": "RETAINED — present in SKAT and local SEP-IIIa category",
-  "LRT_IIIa_cefotaxime_sulbactam": "EXCLUDED — present in SKAT but absent from local LRT-IIIa category",
-  "SSTI_IIIa_vancomycin": "RETAINED as optional ± component — present in both SKAT and local category",
-  "SSTI_IIIa_linezolid": "RETAINED as optional ± component",
-  "SSTI_IIIa_tigecycline": "RETAINED as optional ± component in the filtered local branch",
-  "LRT_II_ceftriaxone_operator": "4 g/day without ± sulbactam, preserving SKAT operator",
-  "SEP_I_metronidazole_scope": "PASS — optional ± only with cephalosporin regimens",
-  "nosocomial_CarbR_MRSA_Pseudomonas_to_IIIb": "PASS",
-  "MRSA_risk_reused_for_LRT_addon": "PASS — no duplicate question",
-  "exact_24h_ABT_boundary": "PASS — treated as <=24h, not >24h",
-  "exact_5d_ICU_and_10d_ward_boundaries": "MANUAL_REVIEW",
-  "unknown_data_not_negative": "PASS",
-  "conditional_components_rendered_separately": "PASS",
-  "single_choice_auto_advance": "PASS",
-  "all_20_localization_type_combinations_callable": "PASS",
-  "standard_dose_unit_default": "PASS — numeric dose without a printed unit is interpreted as grams; biapenem and ceftaroline 0.6 are displayed as 0.6 g",
-  "beta_lactamase_inhibitor_combinations": "PASS — fixed sulbactam/clavulanate combinations are single drug entries; inhibitors are not standalone antibiotics; ± selects base drug or fixed combination",
-  "non_fixed_sulbactam_pair": "PASS — ceftriaxone plus sulbactam is represented as one combined regimen with component doses, not two independent drug choices",
-  "app_js_syntax": "PASS",
-  "engine_loaded_before_app": "PASS",
-  "DOM_harness_UI_integration": "PASS",
+  "renal_function_metrics": {
+    "cockcroft_gault": "PASS — absolute CrCl in mL/min",
+    "mdrd_4_idms": "PASS — indexed eGFR in mL/min/1.73m2, calculated in parallel from stable serum creatinine, age and sex",
+    "mdrd_no_race_coefficient": "PASS — no race coefficient is applied",
+    "optional_bsa_deindexing": "PASS — absolute eGFR = indexed eGFR × BSA / 1.73",
+    "per_drug_metric_routing": "PASS — renalBasis selects absolute CrCl, indexed MDRD or absolute MDRD",
+    "ampicillin_sulbactam": "MANUAL — source label expresses table thresholds in mL/min/1.73m2 but gives Cockcroft-Gault formula; basis remains unresolved, no automatic MDRD substitution",
+    "unstable_creatinine_and_ZPT": "PASS — both calculations blocked"
+  },
   "automated_tests": {
     "runner": "node --test tests/*.test.js",
     "node": "22",
-    "passed": 72,
+    "passed": 80,
     "failed": 0,
-    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47718348626"
+    "latest_run": "https://github.com/fedosis/skat_mokmc/actions/runs/47721491854"
   },
-  "GitHub_Pages_deployment": "SUCCESS — https://github.com/fedosis/skat_mokmc/actions/runs/47718348223",
+  "GitHub_Pages_deployment": "PENDING at time of report update",
   "clinical_validation": "NOT_PERFORMED",
-  "dose_validation": "SOURCE_TRANSCRIPTION_AND_MAPPING_CHECKED; CLINICAL_VALIDATION_NOT_PERFORMED",
   "real_device_browser_test": "NOT_PERFORMED",
-  "result": "72_AUTOMATED_TESTS_PASS — GRAM_DEFAULT_AND_INHIBITOR_COMBINATION_RULES_INTEGRATED — GITHUB_PAGES_DEPLOYED — CLINICAL_VALIDATION_PENDING"
+  "result": "80_AUTOMATED_TESTS_PASS — PARALLEL_CG_AND_MDRD_IMPLEMENTED — PAGES_DEPLOYMENT_PENDING — CLINICAL_VALIDATION_PENDING"
 }
 
-## Corrections confirmed by direct comparison with source pages
+## Formula and scope
 
-1. Appendix 4 pages 20–21 contain 36 adult standard-dose rows.
-2. Biapenem and ceftaroline are printed as "0,6" without a unit. The agreed calculator rule interprets these values as 0.6 g; the source itself is not altered.
-3. Fixed combinations listed in the appendix (ampicillin/sulbactam, amoxicillin/clavulanate, cefotaxime/sulbactam, cefepime/sulbactam and cefoperazone/sulbactam) are represented as one drug with the dose of the combination. A separate sulbactam dose is not added to these fixed-combination doses.
-4. SKAT variants "cefotaxime ± sulbactam" and "cefepime ± sulbactam" use one selector between the base antibiotic and the corresponding fixed combination. The base antibiotic is selected by default; the inhibitor is not automatically added.
-5. Sulbactam is an inhibitor component, not a standalone antibiotic. Its source dose of 1–4 g/day is used only as a component when no separate fixed-combination row exists. Clavulanic acid is only represented through amoxicillin/clavulanate.
-6. A non-fixed pair such as ceftriaxone plus sulbactam is displayed as one combined regimen with the standard doses of both components inside that regimen. The ceftriaxone source entry retains its warning about ambiguous frequency/interval.
-7. In the local table, "Полимиксин" is not silently equated with polymyxin B for automatic dose correction.
-8. "Цефтозолан/авибактам" is not silently renamed to ceftolozane/tazobactam.
-9. SEP I: metronidazole is an optional ± component only for cephalosporin regimens when anaerobic coverage is needed.
-10. Conditional add-ons remain attached to selected base regimens and are not flattened into standalone alternatives.
-11. Nosocomial classification and reuse of MRSA risk selected during stratification are covered by automated tests.
-12. Exactly 24 hours of prior ABT does not exceed the >24-hour threshold; exactly 5 ICU days or 10 non-ICU days still require manual classification unless another definite IIIb criterion exists.
+MDRD-4 (IDMS):
+eGFR = 175 × Scr(mg/dL)^−1.154 × age^−0.203 × 0.742 (female; 1.0 male).
+For creatinine in µmol/L, Scr(mg/dL) = Scr(µmol/L) / 88.4.
+Output is indexed to 1.73 m². No race coefficient is applied. The formula assumes an IDMS-standardized serum creatinine. If BSA is entered, absolute eGFR is also calculated as indexed eGFR × BSA / 1.73.
 
-## Limitations
+MDRD is not a universal replacement for Cockcroft–Gault. NIDDK lists MDRD among previous eGFR equations and recommends race-free CKD-EPI equations for contemporary eGFR reporting; KDIGO 2024 supports validated eGFR equations for most drug-dosing situations and advises non-indexed eGFR in extremes of body size where appropriate. This calculator uses MDRD as a parallel, source-specific estimate, not as the default renal metric for every antibiotic.
 
-Automated tests verify implemented branching, data mapping and UI behavior; they do not prove clinical correctness. Clinical validation of all routes and dose rules remains outstanding. The gram-default rule is a user-approved interpretation of two source entries, not a unit printed in the order. The component-wise ceftriaxone/sulbactam representation is not a confirmation of a particular commercial fixed formulation or mixing compatibility. Cockcroft–Gault automatic adjustment remains restricted to exact supported base regimens. A manual test of the final workflow on a physical phone has not yet been completed. The current version has been built and deployed by GitHub Pages.
+## Per-drug source mapping
 
-## Local standard doses and selected-regimen workflow
+- `data/renal-dosing-v1.json` contains `renalBasis` for each drug.
+- `crcl_absolute`: use Cockcroft–Gault in mL/min.
+- `egfr_indexed_mdrd`: use MDRD in mL/min/1.73 m².
+- `egfr_absolute_mdrd`: use MDRD de-indexed by BSA in mL/min.
+- `unresolved_indexed_units`: do not calculate automatically until source method/units are resolved.
+- Current 36-drug mapping keeps CrCl as the basis for existing validated/conditional rules. Ampicillin/sulbactam remains unresolved and manual; do not infer MDRD from the table units alone.
+- Manual/TDM/blocked medicines remain manual/TDM/blocked.
 
-- `data/local-standard-doses-v1.json`: 36 dose rows from Appendix 4 of local order 575 (pages 20–21).
-- `local-dose-engine.js`: resolves SKAT regimen components, fixed inhibitor combinations, generic class choices and ± variants.
-- `docs/local-dose-integration-v1.md`: full dose table, gram-default rule, combination behavior and source caveats.
-- `app.js`: selected-regimen screen, conditional add-ons, CrCl calculation and return to the same regimen.
+## Important UNASYN label nuance
 
-## Renal dosing module
+The FDA/DailyMed UNASYN label shows the renal dosing table with units mL/min/1.73 m², but calls the variable creatinine clearance and explicitly gives the sex/weight/age Cockcroft–Gault formula when only serum creatinine is available. The mismatch is preserved as unresolved; MDRD is not silently substituted. Source: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=155c7ec0-5862-404f-b1d0-f278f8a8bbda
 
-- `data/renal-dosing-v1.json`: 36 source-derived medication entries and status classes.
-- `renal-engine.js`: Cockcroft–Gault, dose rules, regimen confirmation and safety guards.
-- `docs/renal-dose-logic-v1.md`: supported dose tables, manual branches and unresolved conflicts.
-- Global guards: stable creatinine required; OPP/unstable creatinine and dialysis/ZPT block automatic calculation; clinician selects the mass used for Cockcroft–Gault.
-- Test suite: 72 passed, 0 failed (Node.js 22).
-- Clinical validation of dose rules: NOT PERFORMED.
+## Other checks retained
+
+- Five infection localizations and patient-type stratification.
+- SKAT routes with local MOKMC No. 575 final antibiotic filter.
+- 36 standard-dose rows from Appendix 4, pages 20–21.
+- Gram-default interpretation for numeric doses with no printed unit.
+- Sulbactam/clavulanate fixed combinations treated as single drugs; inhibitors not standalone antibiotics.
+- CrCl-based renal rules, exact supported regimens, TDM/manual branches, unresolved combinations and blocked polymyxin B.
+- Clinical validation of all routes and doses remains outstanding. Automated tests do not establish clinical correctness.
