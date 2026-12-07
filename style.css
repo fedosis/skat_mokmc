@@ -7,3 +7,5 @@
 .field-grid .field{min-width:0}
 .field input[type=number]{width:100%;max-width:100%}
 @media(max-width:520px){.field-grid{grid-template-columns:1fr;gap:0}.field-group{margin-top:18px}}
+
+.intro-link{margin:8px 0 0}.intro-link a{color:var(--accent);font-weight:650}.renal-limit-warning{margin:12px 0;padding:10px 14px;color:#b42318;background:#fff0f0;border-left:4px solid #b42318;font-weight:650}.renal-limit-warning li+li{margin-top:4px}
