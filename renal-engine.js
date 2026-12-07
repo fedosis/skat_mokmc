@@ -70,6 +70,32 @@
     };
   }
 
+  function acceptKnownRenalFunction(input) {
+    const x = input || {};
+    const fail = (code,error) => ({ok:false,code,error});
+    if (x.stable !== true) return fail("unstable","Автоматический расчёт запрещён: подтвердите стабильную функцию почек, без ОПП.");
+    if (x.dialysis === true) return fail("dialysis","ЗПТ/диализ не входят в автоматический сценарий.");
+    if (!["crcl","egfr_absolute","egfr_indexed"].includes(x.metric)) return fail("metric","Укажите тип показателя функции почек.");
+    if (x.value == null || String(x.value).trim() === "" || !Number.isFinite(Number(x.value)) || Number(x.value) < 0) return fail("value","Введите неотрицательное числовое значение КК или СКФ.");
+    let k=Number(x.value), approximate=false;
+    const egfr=x.metric !== "crcl";
+    if (x.metric === "egfr_indexed") {
+      if (x.bsa != null && String(x.bsa).trim() !== "") {
+        const bsa=Number(x.bsa);
+        if (!Number.isFinite(bsa) || bsa<=0) return fail("bsa","Введите положительную площадь поверхности тела в м².");
+        k=k*bsa/1.73;
+      } else {
+        if (x.approximateConfirmed !== true) return fail("approximation","Укажите площадь поверхности тела либо подтвердите приближение КК ≈ СКФ при обычном телосложении.");
+        approximate=true;
+      }
+    }
+    if (!Number.isFinite(k)) return fail("value","Некорректное значение функции почек.");
+    return {ok:true,crcl:k,displayCrCl:round(k,1),unit:"мл/мин",indexed:false,metric:x.metric,
+      inputValue:Number(x.value),approximate,egfr,
+      formula:egfr ? (approximate ? "КК ≈ индексированная СКФ" : "Абсолютная СКФ") : "Введённый КК",
+      note:egfr ? "СКФ используется как приближённая оценка для таблицы КК. При пограничных значениях, необычной мышечной массе или высоком риске токсичности уточните КК и режим." : "Использован введённый абсолютный КК."};
+  }
+
   function calculateDose(data, drugId, crcl, options) {
     const list = data && Array.isArray(data.drugs) ? data.drugs : [];
     const drug = list.find(x => x.id === drugId);
@@ -231,5 +257,5 @@
     }
   }
 
-  return { calculateCockcroftGault, calculateDose };
+  return { calculateCockcroftGault, acceptKnownRenalFunction, calculateDose };
 });
